@@ -52,6 +52,13 @@
   }
   button.btn-primary:disabled{opacity:.6;cursor:not-allowed;}
   button.btn-primary:hover:not(:disabled){background:var(--blue-btn-hover);}
+  button.btn-secondary{
+    width:100%;padding:14px 16px;border:1px solid var(--field-border);border-radius:6px;
+    background:#fff;color:var(--ink);font-size:16px;font-weight:600;cursor:pointer;
+    margin-top:10px;font-family:inherit;
+  }
+  button.btn-secondary:disabled{opacity:.6;cursor:not-allowed;}
+  button.btn-secondary:hover:not(:disabled){background:#F4F7F9;}
   .err{display:none;background:#FDEEEE;border:1px solid #F3C4C4;color:#B23A3A;
     font-size:13.5px;padding:11px 14px;border-radius:6px;margin-bottom:18px;}
   .ok{display:none;background:#E5F6ED;border:1px solid #CFE7C7;color:#2C6B22;
@@ -175,10 +182,8 @@
 
     <!-- ===================== 2-STEP VERIFICATION (email code) =====================
          Reached after log in / sign up / forgot-password all succeed on their
-         first step — same two-factor pattern as the Picking Lists portal
-         login: a 6-digit code is emailed to the address HR has on file for
-         this Employee ID, and it's required every time, not just on new
-         devices. -->
+         first step. A browser that already chose OK on “remember this device”
+         skips this form: the next sign-in still needs Employee ID and password. -->
     <div class="authform" id="form-otp">
       <h1>Check your email</h1>
       <div class="switchline" id="otp-subline">We've sent a 6-digit code to your email.</div>
@@ -194,6 +199,18 @@
         </div>
       </form>
       <div style="font-size:12.5px;color:var(--slate);margin-top:16px;">Code expires after 10 minutes. If you don't have an email on file, ask HR to add one to your Employee record first.</div>
+    </div>
+
+    <!-- ===================== REMEMBER THIS BROWSER =====================
+         Shown after the emailed code, same choice as picking sheets.
+         OK stores a device secret. Not now continues with no secret.
+         The password is still required next time. -->
+    <div class="authform" id="form-remember">
+      <h1>Skip this step and remember this device?</h1>
+      <div class="switchline">This browser will not ask for the email code again for this account. You still sign in with your Employee ID and password after you sign out.</div>
+      <div class="err" id="remember-err"></div>
+      <button class="btn-primary" type="button" id="remember-ok">OK</button>
+      <button class="btn-secondary" type="button" id="remember-skip">Not now</button>
     </div>
 
   </div>
@@ -214,8 +231,9 @@
   const formSignup = document.getElementById('form-signup');
   const formForgot = document.getElementById('form-forgot');
   const formOtp = document.getElementById('form-otp');
+  const formRemember = document.getElementById('form-remember');
   function showForm(el){
-    [formLogin, formSignup, formForgot, formOtp].forEach(f => f.classList.remove('active'));
+    [formLogin, formSignup, formForgot, formOtp, formRemember].forEach(f => f.classList.remove('active'));
     el.classList.add('active');
   }
   document.getElementById('go-signup').addEventListener('click', () => showForm(formSignup));
@@ -259,6 +277,21 @@
     window.location.href = 'schedule.html';
   }
 
+  // hallan_rota_device is not a session. It only lets this browser skip
+  // the email code after the password has been checked again.
+  function loadRotaDevice(){
+    try { return JSON.parse(localStorage.getItem('hallan_rota_device') || 'null'); } catch (e) { return null; }
+  }
+  function saveRotaDevice(device){
+    localStorage.setItem('hallan_rota_device', JSON.stringify(device));
+  }
+  function deviceForEmployee(employeeId){
+    const device = loadRotaDevice();
+    if (!device || !device.deviceId || !device.deviceSecret || device.employeeId == null) return null;
+    if (String(device.employeeId).trim() !== String(employeeId || '').trim()) return null;
+    return device;
+  }
+
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     clearErr(loginErr);
@@ -267,12 +300,19 @@
 
     const employeeId = document.getElementById('employeeId').value.trim();
     const password = document.getElementById('password').value;
+    const device = deviceForEmployee(employeeId);
+    loginDeviceRejected = false;
+    const body = { employeeId, password };
+    if (device) {
+      body.deviceId = device.deviceId;
+      body.deviceSecret = device.deviceSecret;
+    }
 
     try {
       const res = await fetch(`${API_BASE}/api/staff/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ employeeId, password })
+        body: JSON.stringify(body)
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -283,6 +323,13 @@
       }
       loginBtn.disabled = false;
       loginBtn.textContent = 'Log in';
+      if (data.token) {
+        goToRota(data, employeeId);
+        return;
+      }
+      // A stored secret that was sent and still not accepted is stale,
+      // so offer remember again after the code.
+      loginDeviceRejected = !!device;
       goToOtpStep(data.employeeId, formLogin);
     } catch (err) {
       showErr(loginErr, 'Could not reach the server. Check your connection and try again.');
@@ -292,12 +339,33 @@
   });
 
   /* ---- 2-step verification (email code) ----
-     login / signup / forgot-password all land here once their first step
-     succeeds — none of them get a token directly any more (see server.js:
-     they all now call beginStaffOtp()). pendingEmployeeId/pendingFromForm
-     track what to go back to and what to verify against. ---- */
+     login / signup / forgot-password land here when the server still needs
+     the emailed code. A remembered rota browser gets a token from step 1
+     and never reaches this form. Signup and forgot-password always do.
+     pendingEmployeeId/pendingFromForm track what to go back to. ---- */
   let pendingEmployeeId = null;
   let pendingFromForm = null;
+  let pendingRotaEntry = null;
+  let loginDeviceRejected = false;
+
+  function shouldAskRemember(){
+    const employeeId = pendingRotaEntry && pendingRotaEntry.employeeId;
+    const device = loadRotaDevice();
+    if (!device || !device.deviceSecret) return true;
+    if (String(device.employeeId == null ? '' : device.employeeId).trim() !== String(employeeId || '').trim()) return true;
+    return loginDeviceRejected;
+  }
+  function enterRota(){
+    const entry = pendingRotaEntry;
+    pendingRotaEntry = null;
+    loginDeviceRejected = false;
+    if (!entry || !entry.data || !entry.data.token) {
+      showErr(loginErr, 'Session expired — please sign in again.');
+      showForm(formLogin);
+      return;
+    }
+    goToRota(entry.data, entry.employeeId);
+  }
   const otpForm = document.getElementById('otp-form');
   const otpErr = document.getElementById('otp-err');
   const otpBtn = document.getElementById('otp-btn');
@@ -334,7 +402,15 @@
         otpBtn.textContent = 'Verify & continue';
         return;
       }
-      goToRota(data, pendingEmployeeId);
+      pendingRotaEntry = { data, employeeId: pendingEmployeeId };
+      otpBtn.disabled = false;
+      otpBtn.textContent = 'Verify & continue';
+      if (shouldAskRemember()) {
+        clearErr(document.getElementById('remember-err'));
+        showForm(formRemember);
+        return;
+      }
+      enterRota();
     } catch (err) {
       showErr(otpErr, 'Could not reach the server. Check your connection and try again.');
       otpBtn.disabled = false;
@@ -371,6 +447,41 @@
     pendingEmployeeId = null;
     showForm(pendingFromForm || formLogin);
   });
+
+  document.getElementById('remember-ok').addEventListener('click', async () => {
+    const btn = document.getElementById('remember-ok');
+    const errEl = document.getElementById('remember-err');
+    clearErr(errEl);
+    const entry = pendingRotaEntry;
+    if (!entry || !entry.data || !entry.data.token) {
+      showErr(errEl, 'Session expired — please sign in again.');
+      showForm(formLogin);
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const res = await fetch(`${API_BASE}/api/staff/devices/remember`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${entry.data.token}`
+        },
+        body: JSON.stringify({})
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok && data.deviceId && data.deviceSecret) {
+        saveRotaDevice({
+          employeeId: entry.employeeId,
+          deviceId: data.deviceId,
+          deviceSecret: data.deviceSecret
+        });
+      }
+    } catch (err) {
+      // Still enter the rota. The email code will be asked next time.
+    }
+    enterRota();
+  });
+  document.getElementById('remember-skip').addEventListener('click', () => enterRota());
 
   /* ---- sign up ----
      Posts to /api/staff/signup: { employeeId, department, password }.

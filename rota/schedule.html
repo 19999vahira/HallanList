@@ -772,6 +772,8 @@
   if (currentRole === 'hr') document.getElementById('pm-access-btn').style.display = 'flex';
 
   document.getElementById('pm-logout-btn').addEventListener('click', () => {
+    // hallan_rota_device stays. Sign-out ends the session. The next
+    // sign-in on this browser still needs the password and can skip the email.
     localStorage.removeItem('rota_token'); localStorage.removeItem('rota_name'); localStorage.removeItem('rota_role'); localStorage.removeItem('rota_login_id');
     window.location.href = 'index.html';
   });
@@ -1193,6 +1195,7 @@
       localStorage.removeItem('rota_role');
       localStorage.removeItem('rota_login_id');
       localStorage.removeItem('rota_name');
+      localStorage.removeItem('hallan_rota_device');
       window.location.href = 'clockin.html';
     } catch (err) {
       alert('Could not reach the server. This till was not paired.');
