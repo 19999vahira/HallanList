@@ -838,7 +838,7 @@
   .shmsgpanel.ok{color:#146c36;background:#f3faf6;border:1px solid #b7e3c6;}
   .shmsgpanel.warn{color:#8a5a00;background:#fffaf0;border:1px solid #f1d9a3;}
   .shmsgpanel.err{color:#9f1c1c;background:#fdf4f4;border:1px solid #f5bcbc;}
-  .shtabs{display:flex;gap:8px;margin:0 0 12px;}
+  .shtabs{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap;align-items:center;}
   .shtab{background:var(--panel2);border:1px solid var(--line);color:var(--text-dim);padding:8px 16px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;}
   .shtab.on{background:var(--accent);border-color:var(--accent);color:#fff;}
   .shrange{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text-dim);flex-wrap:wrap;}
@@ -2496,6 +2496,22 @@
       <p id="shopifyListSub"></p>
     </div>
     <div class="shtabs" id="shopifyTabs"></div>
+    <div id="shopifyAutoPanel" style="display:none;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+        <div>
+          <label for="shopifyAutoCount" style="display:block;font-size:12px;margin-bottom:4px;">How many products</label>
+          <input type="number" id="shopifyAutoCount" min="1" max="25" value="10" style="width:90px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;">
+        </div>
+        <div>
+          <label for="shopifyAutoEmail" style="display:block;font-size:12px;margin-bottom:4px;">Email the result to</label>
+          <input type="email" id="shopifyAutoEmail" placeholder="name@hallan.co.uk" autocomplete="off" style="width:260px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;">
+        </div>
+        <button class="btn-amber" type="button" id="shopifyAutoGo" onclick="startShopifyListAuto()">Start</button>
+        <button class="btn-ghost" type="button" onclick="closeShopifyListAuto()">Cancel</button>
+      </div>
+      <p class="odcount" style="margin:8px 0 0;">Takes that many To do products that are Published on the website. Pictures are pulled from the website, then generated, and the products move to Generate. Nothing is sent to Shopify.</p>
+    </div>
+    <div id="shopifyAutoNote" class="odcount" style="margin:-4px 0 12px;"></div>
     <div class="shlisttools">
       <div class="shlistrow">
         <div class="shfilters">
@@ -10802,7 +10818,7 @@ const shopifyData = {
   shopify: null,        // { configured, ok, error, total, fetched_at, new_product_status }
   website: null,        // { configured, ok, warning, total, fetched_at } for the WordPress website
   statusFilter: 'all',
-  webFilter: 'all',
+  webFilter: 'publish',
   onlineFilter: 'all',
   batchSize: 0,         // 0 = all rows; else slice filtered list
   batchNo: 1,
@@ -10949,7 +10965,7 @@ async function openShopifyList(pref){
   shopifyData.items = [];
   shopifyData.selected = new Set();
   shopifyData.statusFilter = 'all';
-  shopifyData.webFilter = 'all';
+  shopifyData.webFilter = 'publish';
   shopifyData.onlineFilter = 'all';
   shopifyData.tab = 'todo';
   shopifyData.stop = false;
@@ -10966,7 +10982,12 @@ async function openShopifyList(pref){
   document.getElementById('shopifyRangeFrom').value = '';
   document.getElementById('shopifyRangeTo').value = '';
   document.getElementById('shopifyOnlineFilter').value = 'all';
-  document.getElementById('shopifyWebFilter').value = 'all';
+  document.getElementById('shopifyWebFilter').value = 'publish';
+  const autoPanel = document.getElementById('shopifyAutoPanel');
+  if(autoPanel) autoPanel.style.display = 'none';
+  shopifyData.thumbTries = new Map();
+  shopifyData.thumbWait = new Set();
+  shopifyData.autoRunningId = null;
   const bsz = document.getElementById('shopifyBatchSize');
   if(bsz) bsz.value = '0';
   document.getElementById('shopifyListCount').textContent = '';
@@ -10974,6 +10995,7 @@ async function openShopifyList(pref){
   document.getElementById('shopifyListBox').innerHTML = '<div class="loading">Loading…</div>';
   showView('view-shopify-list');
   await loadShopifyItems(false);
+  watchShopifyListAuto();
 }
 async function loadShopifyItems(forceShopify){
   try{
@@ -10990,11 +11012,15 @@ async function loadShopifyItems(forceShopify){
     console.error(e);
   }
 }
+function shopifyBucket(it){
+  if(it.sh_finished) return 'finished';
+  if(it.sh_completed) return 'done';
+  if(it.sh_later) return 'later';
+  if(it.sh_generate) return 'generate';
+  return 'todo';
+}
 function shopifyInTab(it){
-  if(shopifyData.tab === 'finished') return !!it.sh_finished;
-  if(shopifyData.tab === 'done') return !!it.sh_completed && !it.sh_finished;
-  if(shopifyData.tab === 'later') return !it.sh_completed && !it.sh_finished && !!it.sh_later;
-  return !it.sh_completed && !it.sh_later && !it.sh_finished;
+  return shopifyBucket(it) === shopifyData.tab;
 }
 function shopifyFilteredItems(){
   const q = document.getElementById('shopifyListFilter').value.trim().toLowerCase();
@@ -11041,26 +11067,59 @@ function shopifyThumbCell(it){
 }
 async function ensureShopifyThumbs(need){
   let added = 0;
+  const waiting = [];
+  if(!shopifyData.thumbWait) shopifyData.thumbWait = new Set();
   for(let i = 0; i < need.length; i += 80){
     const chunk = need.slice(i, i + 80);
     try{
       const d = await apiGet('stock/shopify/thumbs/?ids=' + chunk.join(','));
       const got = d.thumbs || {};
+      const pending = new Set((d.pending || []).map(Number));
       chunk.forEach(id => {
         const url = got[id] || got[String(id)];
-        if(url){ shopifyData.thumbs.set(id, url); shopifyData.thumbMiss.delete(id); added++; }
-        else shopifyData.thumbMiss.add(id);
+        if(url){
+          shopifyData.thumbs.set(id, url);
+          shopifyData.thumbMiss.delete(id);
+          shopifyData.thumbWait.delete(id);
+          added++;
+        }else if(pending.has(id)){
+          shopifyData.thumbWait.add(id);
+          waiting.push(id);
+        }else{
+          shopifyData.thumbMiss.add(id);
+          shopifyData.thumbWait.delete(id);
+        }
       });
     }catch(e){
       chunk.forEach(id => shopifyData.thumbMiss.add(id));
       console.error(e);
     }
   }
+  if(waiting.length) scheduleShopifyThumbRetry(waiting);
   return added;
+}
+function scheduleShopifyThumbRetry(ids){
+  if(!shopifyData.thumbTries) shopifyData.thumbTries = new Map();
+  const again = ids.filter(id => (shopifyData.thumbTries.get(id) || 0) < 12);
+  if(!again.length){
+    ids.forEach(id => { shopifyData.thumbWait.delete(id); shopifyData.thumbMiss.add(id); });
+    return;
+  }
+  again.forEach(id => shopifyData.thumbTries.set(id, (shopifyData.thumbTries.get(id) || 0) + 1));
+  setTimeout(() => {
+    const view = document.getElementById('view-shopify-list');
+    if(!view || !view.classList.contains('active')) return;
+    again.forEach(id => shopifyData.thumbWait.delete(id));
+    ensureShopifyThumbs(again).then(added => {
+      if(!added || !view.classList.contains('active')) return;
+      renderShopifyList();
+    });
+  }, 5000);
 }
 function queueShopifyThumbs(ids){
   if(!shopifyData.thumbMiss) shopifyData.thumbMiss = new Set();
-  const need = [...new Set(ids.map(Number).filter(id => id > 0 && !shopifyData.thumbs.has(id) && !shopifyData.thumbMiss.has(id)))];
+  if(!shopifyData.thumbWait) shopifyData.thumbWait = new Set();
+  const need = [...new Set(ids.map(Number).filter(id => id > 0 && !shopifyData.thumbs.has(id) && !shopifyData.thumbMiss.has(id) && !shopifyData.thumbWait.has(id)))];
   if(!need.length) return;
   const gen = ++shopifyData.thumbGen;
   ensureShopifyThumbs(need).then(added => {
@@ -11073,6 +11132,8 @@ function queueShopifyThumbs(ids){
 function shopifyPictureUpdated(stockid, imageSource){
   shopifyData.thumbs.delete(Number(stockid));
   if(shopifyData.thumbMiss) shopifyData.thumbMiss.delete(Number(stockid));
+  if(shopifyData.thumbWait) shopifyData.thumbWait.delete(Number(stockid));
+  if(shopifyData.thumbTries) shopifyData.thumbTries.delete(Number(stockid));
   const it = shopifyData.items.find(x => Number(x.stockid) === Number(stockid));
   if(it){
     it.content_ready = true;
@@ -11133,15 +11194,16 @@ function onShopifySearchInput(){
 function renderShopifyTabs(){
   const box = document.getElementById('shopifyTabs');
   if(!box) return;
-  const finished = shopifyData.items.filter(it => it.sh_finished).length;
-  const done = shopifyData.items.filter(it => it.sh_completed && !it.sh_finished).length;
-  const later = shopifyData.items.filter(it => !it.sh_completed && !it.sh_finished && it.sh_later).length;
-  const todo = shopifyData.items.length - done - later - finished;
+  const counts = { todo:0, generate:0, later:0, done:0, finished:0 };
+  shopifyData.items.forEach(it => { const b = shopifyBucket(it); if(counts[b] !== undefined) counts[b]++; });
   const t = shopifyData.tab;
-  box.innerHTML = '<button type="button" class="shtab' + (t === 'todo' ? ' on' : '') + '" onclick="setShopifyTab(\'todo\')">To do (' + todo + ')</button>'
-    + '<button type="button" class="shtab' + (t === 'later' ? ' on' : '') + '" onclick="setShopifyTab(\'later\')">Do later (' + later + ')</button>'
-    + '<button type="button" class="shtab' + (t === 'done' ? ' on' : '') + '" onclick="setShopifyTab(\'done\')">Completed (' + done + ')</button>'
-    + '<button type="button" class="shtab' + (t === 'finished' ? ' on' : '') + '" onclick="setShopifyTab(\'finished\')">Finished (' + finished + ')</button>';
+  const tab = (id, label, n) => '<button type="button" class="shtab' + (t === id ? ' on' : '') + '" onclick="setShopifyTab(\'' + id + '\')">' + label + ' (' + n + ')</button>';
+  box.innerHTML = tab('todo', 'To do', counts.todo)
+    + tab('generate', 'Generate', counts.generate)
+    + tab('later', 'Do later', counts.later)
+    + tab('done', 'Completed', counts.done)
+    + tab('finished', 'Finished', counts.finished)
+    + '<button type="button" class="btn-amber shsmall" style="margin-left:auto;" onclick="openShopifyListAuto()">Automate</button>';
 }
 function setShopifyTab(t){
   if(shopifyData.tab === t) return;
@@ -11171,7 +11233,8 @@ function renderShopifyList(){
     const emptyTab = shopifyData.tab === 'finished' ? 'Nothing has been marked Finished yet.'
       : shopifyData.tab === 'done' ? 'Nothing has been marked Completed yet.'
       : shopifyData.tab === 'later' ? 'Nothing is marked Do later yet.'
-      : 'Nothing left in To do — everything is in Do later, Completed or Finished.';
+      : shopifyData.tab === 'generate' ? 'Nothing is in Generate yet. Press Automate to pull website pictures and generate products.'
+      : 'Nothing left in To do — everything is in Generate, Do later, Completed or Finished.';
     box.innerHTML = '<div class="empty-hint">' + (inTab === 0 ? emptyTab : 'No products match that filter.') + '</div>';
     return;
   }
@@ -11233,7 +11296,7 @@ function updateShopifyWebControls(all){
   const order = ['publish','draft','pending','private','future','trash','not_found','unknown'];
   const keys = order.filter(k => counts[k]).concat(Object.keys(counts).filter(k => !order.includes(k)));
   let html = '<option value="all">WordPress: All (' + all.length + ')</option>';
-  keys.forEach(k => { html += '<option value="' + escapeHtml(k) + '">' + escapeHtml(webLabel(k)) + ' (' + counts[k] + ')</option>'; });
+  keys.forEach(k => { html += '<option value="' + escapeHtml(k) + '">WordPress: ' + escapeHtml(webLabel(k)) + ' (' + counts[k] + ')</option>'; });
   if(shopifyData.webFilter !== 'all' && !counts[shopifyData.webFilter]) shopifyData.webFilter = 'all';
   sel.innerHTML = html;
   sel.value = shopifyData.webFilter;
@@ -11381,6 +11444,74 @@ async function toggleShopifyFinished(stockid, checked){
     toast('Could not save: ' + e.message);
   }
   renderShopifyList();
+}
+function openShopifyListAuto(){
+  const panel = document.getElementById('shopifyAutoPanel');
+  if(!panel) return;
+  panel.style.display = panel.style.display === 'none' ? '' : 'none';
+  if(panel.style.display !== 'none'){
+    const email = document.getElementById('shopifyAutoEmail');
+    if(email) email.focus();
+  }
+}
+function closeShopifyListAuto(){
+  const panel = document.getElementById('shopifyAutoPanel');
+  if(panel) panel.style.display = 'none';
+}
+async function startShopifyListAuto(){
+  const count = parseInt(document.getElementById('shopifyAutoCount').value, 10);
+  const email = document.getElementById('shopifyAutoEmail').value.trim();
+  if(!count || count < 1 || count > 25){ toast('Choose between 1 and 25 products'); return; }
+  if(!email || email.indexOf('@') < 1){ toast('Type the email address for the result'); return; }
+  const btn = document.getElementById('shopifyAutoGo');
+  btn.disabled = true;
+  try{
+    const r = await apiPost('stock/shopify/list-auto/', {
+      suppid: shopifyData.suppid,
+      preferred: shopifyData.pref,
+      count: count,
+      email: email
+    });
+    toast('Started ' + r.count + ' product' + (r.count === 1 ? '' : 's') + '. The result will be emailed to ' + email);
+    shopifyData.tab = 'generate';
+    shopifyData.autoRunningId = r.job_id;
+    closeShopifyListAuto();
+    await loadShopifyItems(false);
+    watchShopifyListAuto();
+  }catch(e){
+    console.error(e);
+    toast(e.message);
+  }finally{
+    btn.disabled = false;
+  }
+}
+function watchShopifyListAuto(){
+  if(shopifyData.autoTimer) clearInterval(shopifyData.autoTimer);
+  shopifyData.autoTimer = setInterval(() => { refreshShopifyListAuto().catch(e => console.error(e)); }, 20000);
+  refreshShopifyListAuto().catch(e => console.error(e));
+}
+async function refreshShopifyListAuto(){
+  if(!shopifyData.suppid) return;
+  const d = await apiGet('stock/shopify/list-auto/latest/?suppid=' + encodeURIComponent(shopifyData.suppid));
+  const job = d.job;
+  const note = document.getElementById('shopifyAutoNote');
+  const view = document.getElementById('view-shopify-list');
+  const onList = view && view.classList.contains('active');
+  if(!job || job.status !== 'running'){
+    if(shopifyData.autoTimer){ clearInterval(shopifyData.autoTimer); shopifyData.autoTimer = null; }
+    if(job && job.status === 'finished' && shopifyData.autoRunningId === job.id){
+      shopifyData.autoRunningId = null;
+      const mail = job.mail_note ? (' Email could not be sent: ' + job.mail_note) : (' Email sent to ' + job.email);
+      toast('Generate finished: ' + job.generated + ' generated, ' + job.failed + ' failed.' + mail);
+      if(onList) await loadShopifyItems(false);
+    }else if(note && onList && !shopifyData.autoRunningId){
+      note.textContent = '';
+    }
+    return;
+  }
+  shopifyData.autoRunningId = job.id;
+  if(note) note.textContent = 'Generating ' + (job.generated + job.failed) + ' of ' + job.wanted + '. An email goes to ' + job.email + ' when it finishes.';
+  if(onList) await loadShopifyItems(false);
 }
 function stopShopifyRun(){
   shopifyData.stop = true;
@@ -11588,9 +11719,13 @@ async function loadShopifyPhotos(){
     renderShopifyPhotos(d.photos || [], d.import || null);
     // the pull is done by the sync task within about a minute: keep looking until it has answered
     clearTimeout(shopifyData.photoPollTimer);
+    const thumbsMissing = (d.photos || []).some(p => !p.thumb);
     if(d.import && d.import.status === 'PENDING' && (shopifyData.photoPollN || 0) < 30){
       shopifyData.photoPollN = (shopifyData.photoPollN || 0) + 1;
       shopifyData.photoPollTimer = setTimeout(loadShopifyPhotos, 6000);
+    }else if(thumbsMissing && (shopifyData.photoPollN || 0) < 8){
+      shopifyData.photoPollN = (shopifyData.photoPollN || 0) + 1;
+      shopifyData.photoPollTimer = setTimeout(loadShopifyPhotos, 5000);
     }
   }catch(e){
     console.error(e);
