@@ -11248,7 +11248,7 @@ function renderShopifyList(){
     const emptyTab = shopifyData.tab === 'finished' ? 'Nothing has been marked Finished yet.'
       : shopifyData.tab === 'done' ? 'Nothing has been marked Completed yet.'
       : shopifyData.tab === 'later' ? 'Nothing is marked Do later yet.'
-      : shopifyData.tab === 'generate' ? 'Nothing is in Generate yet. Press Automate to pull website pictures and generate products.'
+      : shopifyData.tab === 'generate' ? 'Nothing is in Generate yet. Tick Generate on a product, or press Automate.'
       : 'Nothing left in To do — everything is in Generate, Do later, Completed or Finished.';
     box.innerHTML = '<div class="empty-hint">' + (inTab === 0 ? emptyTab : 'No products match that filter.') + '</div>';
     return;
@@ -11286,6 +11286,7 @@ function renderShopifyList(){
       <td class="shc">${it.online_complete ? '<span class="odtick">&#10003;</span>' : '—'}</td>
       <td class="shc">${contentCell}</td>
       <td class="shc">${genBtn}<button class="btn-ghost" type="button" onclick="sendShopifyOne(${id})" title="${it.content_ready ? 'Content is already generated, so it is sent straight away' : 'Generates the content first, then sends it'}">${onShopify ? 'Generate &amp; Update' : 'Generate &amp; Send to Shopify'}</button></td>
+      <td class="shc"><input type="checkbox" class="odcheck" ${it.sh_generate ? 'checked' : ''} onchange="toggleShopifyGenerate(${id}, this.checked)" title="Tick to move this product to Generate and generate it"></td>
       <td class="shc"><input type="checkbox" class="odcheck" ${it.sh_later ? 'checked' : ''} onchange="toggleShopifyLater(${id}, this.checked)" title="Tick to park this product in Do later"></td>
       <td class="shc"><input type="checkbox" class="odcheck" ${it.sh_completed ? 'checked' : ''} onchange="toggleShopifyCompleted(${id}, this.checked)" title="Tick when this product is done — it moves to the Completed list"></td>
       <td class="shc">${finishBox}</td>
@@ -11293,7 +11294,7 @@ function renderShopifyList(){
   }).join('');
   box.innerHTML = '<table class="finaltable odtable shtable"><thead><tr>'
     + `<th class="shc"><input type="checkbox" class="odcheck" ${allShownSelected ? 'checked' : ''} onchange="onShopifySelectAll(this.checked)" title="Select everything shown"></th>`
-    + '<th class="shc">#</th><th class="shc" title="Tidied product picture">Pic</th><th>Product</th><th class="shnum">Price (inc. VAT)</th><th class="shnum">Stock</th><th class="shc">Online Data</th><th class="shc">Content</th><th class="shc">Shopify</th><th class="shc">Do later</th><th class="shc">Completed</th><th class="shc">Finished</th>'
+    + '<th class="shc">#</th><th class="shc" title="Tidied product picture">Pic</th><th>Product</th><th class="shnum">Price (inc. VAT)</th><th class="shnum">Stock</th><th class="shc">Online Data</th><th class="shc">Content</th><th class="shc">Shopify</th><th class="shc">Generate</th><th class="shc">Do later</th><th class="shc">Completed</th><th class="shc">Finished</th>'
     + '</tr></thead><tbody>' + rows + '</tbody></table>';
 }
 function updateShopifyWebControls(all){
@@ -11514,9 +11515,11 @@ async function refreshShopifyListAuto(){
   const onList = view && view.classList.contains('active');
   if(!job || job.status !== 'running'){
     if(shopifyData.autoTimer){ clearInterval(shopifyData.autoTimer); shopifyData.autoTimer = null; }
-    if(job && job.status === 'finished' && shopifyData.autoRunningId === job.id){
+      if(job && job.status === 'finished' && shopifyData.autoRunningId === job.id){
       shopifyData.autoRunningId = null;
-      const mail = job.mail_note ? (' Email could not be sent: ' + job.mail_note) : (' Email sent to ' + job.email);
+      const mail = job.email
+        ? (job.mail_note ? (' Email could not be sent: ' + job.mail_note) : (' Email sent to ' + job.email))
+        : '';
       toast('Generate finished: ' + job.generated + ' generated, ' + job.failed + ' failed.' + mail);
       if(onList) await loadShopifyItems(false);
     }else if(note && onList && !shopifyData.autoRunningId){
@@ -11525,7 +11528,12 @@ async function refreshShopifyListAuto(){
     return;
   }
   shopifyData.autoRunningId = job.id;
-  if(note) note.textContent = 'Generating ' + (job.generated + job.failed) + ' of ' + job.wanted + '. An email goes to ' + job.email + ' when it finishes.';
+  if(note){
+    const progress = 'Generating ' + (job.generated + job.failed) + ' of ' + job.wanted + '.';
+    note.textContent = job.email
+      ? (progress + ' An email goes to ' + job.email + ' when it finishes.')
+      : progress;
+  }
   if(onList) await loadShopifyItems(false);
 }
 function stopShopifyRun(){
@@ -11536,7 +11544,70 @@ function stopShopifyRun(){
 
 /* ---- Generating + sending ---- */
 function sendShopifyOne(stockid){ return shopifyRun([stockid], true); }
-function generateShopifyOne(stockid){ return shopifyRun([stockid], false); }
+function shopifyQueueBody(stockid, generate){
+  return {
+    suppid: shopifyData.suppid,
+    preferred: shopifyData.pref,
+    stockids: [stockid],
+    generate: !!generate
+  };
+}
+async function toggleShopifyGenerate(stockid, checked){
+  const it = shopifyData.items.find(x => x.stockid === stockid);
+  if(!it) return;
+  try{
+    const r = await apiPost('stock/shopify/generate-queue/', shopifyQueueBody(stockid, checked));
+    if(!checked && r && r.generating){
+      toast('Already generating this product');
+      renderShopifyList();
+      return;
+    }
+    if(!checked && r && r.automating){
+      toast('This product is in the Automate run');
+      renderShopifyList();
+      return;
+    }
+    if(checked){
+      it.sh_generate = true;
+      it.sh_later = false;
+      it.sh_completed = false;
+      it.sh_finished = false;
+      shopifyData.selected.delete(stockid);
+      if(r && r.job_id) shopifyData.autoRunningId = r.job_id;
+      toast('Moved to Generate');
+      watchShopifyListAuto();
+    }else{
+      it.sh_generate = false;
+      shopifyData.selected.delete(stockid);
+      toast('Moved back to To do');
+    }
+  }catch(e){
+    console.error(e);
+    toast('Could not save: ' + e.message);
+  }
+  renderShopifyList();
+}
+async function generateShopifyOne(stockid){
+  const it = shopifyData.items.find(x => x.stockid === stockid);
+  if(!it) return;
+  try{
+    const r = await apiPost('stock/shopify/generate-queue/', shopifyQueueBody(stockid, true));
+    it.sh_generate = true;
+    it.sh_later = false;
+    it.sh_completed = false;
+    it.sh_finished = false;
+    shopifyData.selected = new Set();
+    if(r && r.job_id) shopifyData.autoRunningId = r.job_id;
+    shopifyData.tab = 'generate';
+    shopifyData.batchNo = 1;
+    toast('Moved to Generate');
+    renderShopifyList();
+    watchShopifyListAuto();
+  }catch(e){
+    console.error(e);
+    toast(e.message || 'Could not generate');
+  }
+}
 function shopifySelectedIds(){
   return shopifyData.items.filter(it => shopifyData.selected.has(it.stockid)).map(it => it.stockid);
 }
