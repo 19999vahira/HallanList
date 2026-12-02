@@ -3968,6 +3968,9 @@
   <div class="modal" style="width:360px;">
     <h3 id="returnsActionChoiceTitle">Download PDF</h3>
     <p class="modal-sub">Include the location column?</p>
+    <label id="returnsReasonChoice" style="display:none;align-items:center;gap:8px;margin:0 0 14px;font-size:13px;">
+      <input type="checkbox" id="returnsIncludeReason" checked> Include reason
+    </label>
     <div class="modal-close-row" style="justify-content:flex-end;gap:10px;">
       <button class="btn-ghost" onclick="chooseReturnsLocationOption(false)">Without location</button>
       <button class="btn-amber" onclick="chooseReturnsLocationOption(true)">With location</button>
@@ -20239,19 +20242,30 @@ function renderReturnsAnalytics(data){
    and never touches the on-screen table. ---- */
 let returnsActionTarget = null; // 'list' | 'CHARITY' | 'BIN' — which list this action is for
 let returnsActionType = null;   // 'print' | 'pdf'
+function returnsReasonChoiceAllowed(){
+  if(returnsActionTarget !== 'list' || !currentReturnsList) return false;
+  return String(currentReturnsList.supplier_name || '').trim().toLowerCase() === 'continental ice cream foods';
+}
 function promptReturnsAction(target, type){
   returnsActionTarget = target;
   returnsActionType = type;
   document.getElementById('returnsActionChoiceTitle').textContent = type === 'print' ? 'Print' : 'Download PDF';
+  const reasonChoice = document.getElementById('returnsReasonChoice');
+  const reasonBox = document.getElementById('returnsIncludeReason');
+  reasonBox.checked = true;
+  reasonChoice.style.display = returnsReasonChoiceAllowed() ? 'flex' : 'none';
   openModal('modalReturnsPdfChoice');
 }
 function chooseReturnsLocationOption(includeLocation){
+  const includeReason = returnsReasonChoiceAllowed()
+    ? document.getElementById('returnsIncludeReason').checked
+    : true;
   closeModal('modalReturnsPdfChoice');
   // Print and Download PDF now build the very same jsPDF document, so a
   // printed copy is identical to the downloaded PDF (no on-screen names /
   // sign-off inputs leaking into the print).
   const doc = returnsActionTarget === 'list'
-    ? buildReturnsListPDFDoc(includeLocation)
+    ? buildReturnsListPDFDoc(includeLocation, includeReason)
     : buildReturnsDisposalPDFDoc(returnsActionTarget, includeLocation);
   if(!doc) return;
   if(returnsActionType === 'print'){
@@ -20294,8 +20308,9 @@ function returnsPdfBanner(doc){
   doc.setLineWidth(0.2);
 }
 /* ---- PDF: Hallan Cash & Carry header, supplier name, date printed, items with cost price + total ---- */
-function buildReturnsListPDFDoc(includeLocation){
+function buildReturnsListPDFDoc(includeLocation, includeReason){
   if(!currentReturnsList) return null;
+  if(includeReason !== false) includeReason = true;
   try{
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF();
@@ -20309,7 +20324,8 @@ function buildReturnsListPDFDoc(includeLocation){
     doc.setTextColor(120);
     doc.text('Date list printed: ' + new Date().toLocaleDateString('en-GB'), 14, 47);
     // Blank checkbox column last, so a printed copy can be ticked off by hand.
-    const head = ['Item', 'Cost Price', 'Qty', 'VAT', 'Total', 'Reason'];
+    const head = ['Item', 'Cost Price', 'Qty', 'VAT', 'Total'];
+    if(includeReason) head.push('Reason');
     if(includeLocation) head.push('Location');
     const checkboxCol = head.length;
     head.push('\u2713');
@@ -20319,9 +20335,9 @@ function buildReturnsListPDFDoc(includeLocation){
         it.cost_price === null || it.cost_price === undefined ? '—' : returnsMoney(it.cost_price),
         String(it.quantity),
         it.is_vat ? returnsMoney(returnsLineVat(it.cost_price, it.quantity, true)) : '—',
-        returnsMoney(returnsLineGross(it.cost_price, it.quantity, it.is_vat)),
-        it.return_reason || ''
+        returnsMoney(returnsLineGross(it.cost_price, it.quantity, it.is_vat))
       ];
+      if(includeReason) row.push(it.return_reason || '');
       if(includeLocation) row.push(it.location || '');
       row.push('');
       return row;
