@@ -2251,14 +2251,29 @@
         <div class="lbl-f">
           <label for="frontSheetDamages">Damages</label>
           <textarea id="frontSheetDamages" rows="4" maxlength="2000"></textarea>
+          <div class="scanmanual" style="margin-top:8px;">
+            <input type="text" id="frontSheetDamagesCode" placeholder="Barcode" autocomplete="off" autocapitalize="off" onkeydown="if(event.key==='Enter'){event.preventDefault();addFrontSheetBarcode('frontSheetDamages');}">
+            <button class="btn-ghost" type="button" onclick="addFrontSheetBarcode('frontSheetDamages')">Add</button>
+            <button class="btn-ghost" type="button" onclick="scanFrontSheetBarcode('frontSheetDamages')">Scan</button>
+          </div>
         </div>
         <div class="lbl-f">
           <label for="frontSheetExtras">Extras</label>
           <textarea id="frontSheetExtras" rows="4" maxlength="2000"></textarea>
+          <div class="scanmanual" style="margin-top:8px;">
+            <input type="text" id="frontSheetExtrasCode" placeholder="Barcode" autocomplete="off" autocapitalize="off" onkeydown="if(event.key==='Enter'){event.preventDefault();addFrontSheetBarcode('frontSheetExtras');}">
+            <button class="btn-ghost" type="button" onclick="addFrontSheetBarcode('frontSheetExtras')">Add</button>
+            <button class="btn-ghost" type="button" onclick="scanFrontSheetBarcode('frontSheetExtras')">Scan</button>
+          </div>
         </div>
         <div class="lbl-f">
           <label for="frontSheetMissing">Missing items</label>
           <textarea id="frontSheetMissing" rows="4" maxlength="2000"></textarea>
+          <div class="scanmanual" style="margin-top:8px;">
+            <input type="text" id="frontSheetMissingCode" placeholder="Barcode" autocomplete="off" autocapitalize="off" onkeydown="if(event.key==='Enter'){event.preventDefault();addFrontSheetBarcode('frontSheetMissing');}">
+            <button class="btn-ghost" type="button" onclick="addFrontSheetBarcode('frontSheetMissing')">Add</button>
+            <button class="btn-ghost" type="button" onclick="scanFrontSheetBarcode('frontSheetMissing')">Scan</button>
+          </div>
         </div>
       </div>
       <button class="btn-amber" id="frontSheetPrintBtn" onclick="printFrontSheet()">Print</button>
@@ -3448,7 +3463,11 @@
     </div>
     <div class="actionbar">
       <span class="mono" id="scanGoodsSessionCount" style="color:var(--text-dim);font-size:12px;"></span>
-      <div style="display:flex;gap:10px;">
+      <div style="display:flex;gap:10px;align-items:center;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;">
+          <input type="checkbox" id="goodsInDisableDates" onchange="toggleGoodsInDates()">
+          Disable dates
+        </label>
         <button class="btn-ghost" onclick="scanGoodsAddManually()">Scan Barcode</button>
         <button class="btn-ghost" onclick="scanGoodsSearchBarcode()">Search barcode</button>
         <button class="btn-ghost" onclick="downloadScanGoodsCsv()">Download CSV</button>
@@ -4090,6 +4109,22 @@
 </div>
 
 <!-- SCAN GOODS: BARCODE SCANNER (reuses the same hardware-scanner pattern) -->
+<div class="modal-backdrop" id="modalFrontSheetBarcode">
+  <div class="modal" style="width:400px;">
+    <h3 id="frontSheetScanTitle">Scan barcode</h3>
+    <p class="modal-sub">Scan now — the product is added to this box</p>
+    <div class="scanmanual">
+      <input type="text" id="frontSheetScanInput" placeholder="Waiting for scan…" autocomplete="off" autocapitalize="off"
+        inputmode="none" onkeydown="if(event.key==='Enter'){event.preventDefault();submitFrontSheetScan();}" oninput="onFrontSheetScanInput()">
+      <button class="btn-ghost" type="button" onclick="submitFrontSheetScan()">Look up</button>
+    </div>
+    <div id="frontSheetScanFeedback"></div>
+    <div class="modal-close-row">
+      <button class="btn-ghost" type="button" onclick="closeModal('modalFrontSheetBarcode')">Done</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="modalGoodsInScanner">
   <div class="modal" style="width:400px;">
     <h3 id="goodsInScannerTitle">Scan barcode</h3>
@@ -4483,20 +4518,22 @@
     <h3 id="goodsInExpiryTitle">Expiry &amp; Quantity</h3>
     <p id="goodsInExpiryProduct" style="font-size:20px;font-weight:700;color:var(--text);margin:2px 0 4px;line-height:1.3;"></p>
     <p id="goodsInExpiryMeta" style="font-size:13px;color:var(--text-dim);margin:0 0 14px;"></p>
-    <label style="font-size:12px;color:var(--text-dim);display:block;margin-bottom:4px;">Expiry date</label>
-    <div style="display:flex;gap:8px;margin-bottom:12px;">
-      <input type="text" inputmode="numeric" id="goodsInExpiryDay" placeholder="DD" autocomplete="off" maxlength="2"
-        style="width:70px;padding:10px;text-align:center;" onkeydown="expiryFieldAdvance(event, 'goodsInExpiryMonth')"
-        oninput="expiryFieldAutoAdvance(this, 2, 'goodsInExpiryMonth')">
-      <input type="text" inputmode="numeric" id="goodsInExpiryMonth" placeholder="MM" autocomplete="off" maxlength="2"
-        style="width:70px;padding:10px;text-align:center;" onkeydown="expiryFieldAdvance(event, 'goodsInExpiryYear')"
-        oninput="expiryFieldAutoAdvance(this, 2, 'goodsInExpiryYear')">
-      <select id="goodsInExpiryYear" aria-label="Year"
-        style="width:100px;padding:10px;text-align:center;"
-        onchange="expiryYearChosen('goodsInQty')"
-        onkeydown="expiryFieldAdvance(event, 'goodsInQty')">
-        <option value="">Year</option>
-      </select>
+    <div id="goodsInExpiryDateBlock">
+      <label style="font-size:12px;color:var(--text-dim);display:block;margin-bottom:4px;">Expiry date</label>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <input type="text" inputmode="numeric" id="goodsInExpiryDay" placeholder="DD" autocomplete="off" maxlength="2"
+          style="width:70px;padding:10px;text-align:center;" onkeydown="expiryFieldAdvance(event, 'goodsInExpiryMonth')"
+          oninput="expiryFieldAutoAdvance(this, 2, 'goodsInExpiryMonth')">
+        <input type="text" inputmode="numeric" id="goodsInExpiryMonth" placeholder="MM" autocomplete="off" maxlength="2"
+          style="width:70px;padding:10px;text-align:center;" onkeydown="expiryFieldAdvance(event, 'goodsInExpiryYear')"
+          oninput="expiryFieldAutoAdvance(this, 2, 'goodsInExpiryYear')">
+        <select id="goodsInExpiryYear" aria-label="Year"
+          style="width:100px;padding:10px;text-align:center;"
+          onchange="expiryYearChosen('goodsInQty')"
+          onkeydown="expiryFieldAdvance(event, 'goodsInQty')">
+          <option value="">Year</option>
+        </select>
+      </div>
     </div>
     <label style="font-size:12px;color:var(--text-dim);display:block;margin-bottom:4px;">Quantity (singles)</label>
     <input type="number" id="goodsInQty" min="1" value="1" style="width:100%;padding:10px;margin-bottom:6px;">
@@ -17668,6 +17705,10 @@ async function openScanGoodsFinishedList(){
           <div class="pbarcode">Scanned by ${escapeHtml(s.scanned_by)} — finished ${s.completed_at ? ukDateTimeString(new Date(s.completed_at)) : ''}</div>
         </div>
         <div class="preq">${s.item_count} item${s.item_count === 1 ? '' : 's'}</div>
+        <div class="preq" style="min-width:150px;text-align:left;">
+          <div style="font-size:11px;color:var(--text-dim);">Finished by</div>
+          <div>${escapeHtml(s.finished_by || '—')}</div>
+        </div>
         <button class="btn-ghost" style="margin-left:12px;" onclick="event.stopPropagation(); restoreGoodsInSession(${s.session_id})">Restore</button>
         <a href="#" title="Delete this scan" style="color:var(--danger);margin-left:12px;" onclick="event.preventDefault(); event.stopPropagation(); deleteGoodsInSession(${s.session_id}, 'completed')">✕</a>
       </div>
@@ -17797,9 +17838,9 @@ function renderGoodsInSessionItems(){
       <div class="pickinfo">
         <div class="pname">${escapeHtml(it.item_name)}</div>
         <div class="pbarcode">${it.barcode ? ('#' + escapeHtml(it.barcode)) : 'No barcode'}${it.pack_size ? (' — Pack: ' + escapeHtml(it.pack_size)) : ''}</div>
-        <div style="font-size:13px;font-weight:700;color:${it.expiry_date ? 'var(--text)' : 'var(--text-dim)'};margin-top:2px;">
+        ${goodsInDatesDisabled ? '' : `<div style="font-size:13px;font-weight:700;color:${it.expiry_date ? 'var(--text)' : 'var(--text-dim)'};margin-top:2px;">
           Exp: ${it.expiry_date ? ukDateOnlyString(it.expiry_date) : 'Not set'}
-        </div>
+        </div>`}
       </div>
       <div class="preq" style="white-space:normal;">Quantity (singles) ${it.quantity}</div>
     </div>
@@ -17967,9 +18008,17 @@ function buildExpiryDateString(day, month, year, errEl){
   return `${String(y).padStart(4,'0')}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
 /* ---- Expiry date (day/month/year blocks) + quantity — shared by add and edit ---- */
+let goodsInDatesDisabled = false;
+function toggleGoodsInDates(){
+  const box = document.getElementById('goodsInDisableDates');
+  goodsInDatesDisabled = !!(box && box.checked);
+  renderGoodsInSessionItems();
+}
 function openGoodsInExpiryModal(isEdit, existingItem){
   goodsInEditingItemId = isEdit ? existingItem.item_id : null;
-  document.getElementById('goodsInExpiryTitle').textContent = isEdit ? 'Edit Item' : 'Expiry & Quantity';
+  const datesOff = goodsInDatesDisabled;
+  document.getElementById('goodsInExpiryDateBlock').style.display = datesOff ? 'none' : '';
+  document.getElementById('goodsInExpiryTitle').textContent = datesOff ? 'Quantity' : (isEdit ? 'Edit Item' : 'Expiry & Quantity');
   const productName = isEdit ? existingItem.item_name : goodsInPendingProduct.name;
   document.getElementById('goodsInExpiryProduct').textContent = productName;
   const metaEl = document.getElementById('goodsInExpiryMeta');
@@ -17991,7 +18040,7 @@ function openGoodsInExpiryModal(isEdit, existingItem){
   document.getElementById('goodsInQty').value = isEdit ? existingItem.quantity : 1;
   document.getElementById('goodsInExpiryErr').style.display = 'none';
   openModal('modalGoodsInExpiry');
-  setTimeout(() => document.getElementById('goodsInExpiryDay').focus(), 80);
+  setTimeout(() => document.getElementById(goodsInDatesDisabled ? 'goodsInQty' : 'goodsInExpiryDay').focus(), 80);
 }
 function editGoodsInItem(itemId){
   const item = goodsInCurrentItems.find(i => i.item_id === itemId);
@@ -18007,8 +18056,16 @@ async function confirmGoodsInExpiry(){
   const year = document.getElementById('goodsInExpiryYear').value;
   const qty = parseInt(document.getElementById('goodsInQty').value, 10);
   if(!qty || qty < 1){ err.textContent = 'Enter a valid quantity'; err.style.display = 'block'; return; }
-  const expiryDate = buildExpiryDateString(day, month, year, err);
-  if(expiryDate === false) return; // buildExpiryDateString already set the error message
+  let expiryDate = null;
+  if(goodsInDatesDisabled){
+    if(goodsInEditingItemId){
+      const existing = goodsInCurrentItems.find(i => i.item_id === goodsInEditingItemId);
+      expiryDate = existing ? existing.expiry_date : null;
+    }
+  }else{
+    expiryDate = buildExpiryDateString(day, month, year, err);
+    if(expiryDate === false) return;
+  }
   try{
     if(goodsInEditingItemId){
       await apiPut('goods-in/items/' + goodsInEditingItemId + '/', { pack_size: null, expiry_date: expiryDate, quantity: qty });
@@ -23760,6 +23817,69 @@ function openFrontSheetFromScanGoods(){
     const sel = document.getElementById('frontSheetSupplier');
     if(match && sel) sel.value = frontSheetIdNum(match.suppid);
   });
+}
+let frontSheetScanTarget = '';
+let frontSheetScanTimer = null;
+function appendFrontSheetProduct(targetId, name){
+  const box = document.getElementById(targetId);
+  if(!box) return false;
+  const line = String(name || '').trim();
+  if(!line) return false;
+  const next = box.value && box.value.trim() ? (box.value.replace(/\s+$/, '') + '\n' + line) : line;
+  if(next.length > 2000){ toast('That box is full'); return false; }
+  box.value = next;
+  return true;
+}
+async function lookupFrontSheetBarcode(code){
+  const data = await apiGet('invoices/front-sheets/barcode/' + encodeURIComponent(code));
+  return data.item || null;
+}
+async function addFrontSheetBarcode(targetId){
+  const input = document.getElementById(targetId + 'Code');
+  const code = (input && input.value || '').trim();
+  if(!code){ toast('Enter a barcode'); return; }
+  try{
+    const item = await lookupFrontSheetBarcode(code);
+    if(!item){ toast('No stock item found for barcode ' + code); return; }
+    if(appendFrontSheetProduct(targetId, item.name) && input) input.value = '';
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not look up that barcode');
+  }
+}
+function scanFrontSheetBarcode(targetId){
+  frontSheetScanTarget = targetId;
+  const titles = { frontSheetDamages: 'Damages', frontSheetExtras: 'Extras', frontSheetMissing: 'Missing items' };
+  document.getElementById('frontSheetScanTitle').textContent = 'Scan into ' + (titles[targetId] || 'the box');
+  document.getElementById('frontSheetScanInput').value = '';
+  document.getElementById('frontSheetScanFeedback').innerHTML = '';
+  openModal('modalFrontSheetBarcode');
+  document.getElementById('frontSheetScanInput').focus();
+}
+function onFrontSheetScanInput(){
+  clearTimeout(frontSheetScanTimer);
+  const val = document.getElementById('frontSheetScanInput').value.trim();
+  if(!val) return;
+  frontSheetScanTimer = setTimeout(submitFrontSheetScan, 300);
+}
+async function submitFrontSheetScan(){
+  clearTimeout(frontSheetScanTimer);
+  const input = document.getElementById('frontSheetScanInput');
+  const code = (input.value || '').trim();
+  if(!code) return;
+  input.value = '';
+  const box = document.getElementById('frontSheetScanFeedback');
+  const line = document.createElement('div');
+  try{
+    const item = await lookupFrontSheetBarcode(code);
+    line.className = item ? 'mono' : 'scanfail';
+    line.textContent = item ? ('Added ' + item.name) : ('No stock item found for barcode ' + code);
+    if(item) appendFrontSheetProduct(frontSheetScanTarget, item.name);
+  }catch(e){
+    line.className = 'scanfail';
+    line.textContent = 'Lookup failed for ' + code;
+  }
+  box.prepend(line);
+  input.focus();
 }
 function openFrontSheetPrint(){
   showView('view-front-sheet-print');
