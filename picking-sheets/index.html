@@ -144,6 +144,47 @@
   .tile.disabled{opacity:.45;cursor:not-allowed;}
   .tile.disabled:hover{border-color:var(--line);transform:none;box-shadow:none;}
 
+  /* Goods In only. Home tiles and category cards keep their own rules. */
+  .gi-screen .hero{margin-bottom:16px;}
+  .gi-screen .hero h2{font-size:20px;font-weight:600;}
+  .gi-screen .hero p{font-size:13px;line-height:1.45;}
+  .gi-orbs{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;}
+  button.gi-orb{
+    width:120px;height:120px;border-radius:50%;padding:14px;
+    border:1px solid #b7d7ef;background:#d9eefc;color:#143c5c;
+    font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.25;
+    text-align:center;cursor:pointer;
+  }
+  button.gi-orb:hover{background:#c9e6f8;border-color:#7eb6dc;}
+  button.gi-orb:focus-visible{outline:2px solid #1d4b8f;outline-offset:2px;}
+  .gi-redgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:20px;}
+  button.gi-redcard{
+    width:100%;min-height:92px;text-align:left;cursor:pointer;
+    background:#f7d4d4;border:1px solid #e3a3a3;border-radius:8px;padding:18px;
+    font-family:inherit;color:#5c2424;
+  }
+  button.gi-redcard:hover{border-color:#e08a8a;}
+  button.gi-redcard:focus-visible{outline:2px solid #9b3a3a;outline-offset:2px;}
+  button.gi-redcard h4{margin:0 0 4px;font-size:15px;font-weight:600;}
+  button.gi-redcard span{display:block;font-size:12px;line-height:1.4;color:#7a3a3a;}
+  .gi-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;}
+  .gi-filters .lbl{font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--text-dim);margin-right:2px;}
+  button.gi-pill{
+    border:1px solid var(--line);background:var(--panel);color:var(--ink,#1a2233);
+    border-radius:999px;padding:4px 10px;font-size:12px;font-family:inherit;cursor:pointer;
+  }
+  button.gi-pill.on{background:#e7f3fb;border-color:#7eb6dc;color:#143c5c;font-weight:600;}
+  .gi-table-wrap{overflow-x:auto;}
+  table.gi-table{width:100%;border-collapse:collapse;}
+  table.gi-table th{
+    text-align:left;font-size:11px;font-weight:600;letter-spacing:.3px;
+    text-transform:uppercase;color:var(--text-dim);padding:6px 8px;
+  }
+  table.gi-table td{padding:7px 8px;border-top:1px solid var(--line);font-size:13px;vertical-align:middle;}
+  table.gi-table input[type="date"]{
+    font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;
+  }
+
   /* Restaurant Orders: product cards, styled like a storefront grid rather than a list */
   .restaurant-card-grid{
     display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;
@@ -1438,6 +1479,12 @@
         <h3>Label Printer</h3>
         <p>Design custom labels — any size, text and barcodes — save them by name and print.</p>
       </div>
+      <div class="tile" data-module="goodsin" style="--tile-color:#38bdf8;" onclick="openGoodsIn()">
+        <div class="tile-icon">📥</div>
+        <div class="num">13 &middot; IN</div>
+        <h3>Goods In</h3>
+        <p>Supplier orders that have been placed, and when they are expected.</p>
+      </div>
       <div class="tile" data-admin-only="1" style="--tile-color:#475569;display:none;" onclick="openManageUsers()">
         <div class="tile-icon">👤</div>
         <div class="num">ADMIN</div>
@@ -1451,6 +1498,65 @@
         <p>Approve a network so the portal can be used from it.</p>
       </div>
     </div>
+  </div>
+
+  <!-- GOODS IN -->
+  <div id="view-goods-in" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <span class="current">Goods In</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Receive</div>
+      <h2>Goods In</h2>
+      <p>Choose a step. More options will sit here as circles.</p>
+    </div>
+    <div class="gi-orbs">
+      <button type="button" class="gi-orb" onclick="openGoodsInSupplierPlaced()">Supplier order placed</button>
+    </div>
+  </div>
+
+  <div id="view-goods-in-supplier" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <span class="current">Supplier order placed</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2>Supplier order placed</h2>
+      <p>Open a list for orders that have already been placed.</p>
+    </div>
+    <div class="gi-redgrid">
+      <button type="button" class="gi-redcard" onclick="openGoodsInOrdersPlaced()">
+        <h4>Orders placed</h4>
+        <span>Supplier, date, person, and expected date</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="view-goods-in-orders" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInSupplierPlaced()">Supplier order placed</button><span class="sep">/</span>
+      <span class="current">Orders placed</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2>Orders placed</h2>
+      <p>Supplier, when it was ordered, who placed it, and when it is expected. Expected on can be filled in later.</p>
+    </div>
+    <div class="gi-filters">
+      <span class="lbl">Ordered</span>
+      <button type="button" class="gi-pill" data-gi-range="1d" onclick="setGoodsInOrderRange('1d')">1 day</button>
+      <button type="button" class="gi-pill on" data-gi-range="1w" onclick="setGoodsInOrderRange('1w')">1 week</button>
+      <button type="button" class="gi-pill" data-gi-range="1m" onclick="setGoodsInOrderRange('1m')">1 month</button>
+      <span class="lbl">Expected</span>
+      <button type="button" class="gi-pill" data-gi-expected="allocated" onclick="setGoodsInOrderExpected('allocated')">Allocated</button>
+      <button type="button" class="gi-pill" data-gi-expected="unallocated" onclick="setGoodsInOrderExpected('unallocated')">Unallocated</button>
+    </div>
+    <div id="giOrdersBox"><div class="loading">Loading…</div></div>
   </div>
 
   <!-- LABEL PRINTER: SAVED LABELS -->
@@ -5823,6 +5929,99 @@ function showView(id){
   window.scrollTo(0,0);
 }
 function goHome(){ showView('view-home'); }
+
+/* ============ GOODS IN ============ */
+function openGoodsIn(){ showView('view-goods-in'); }
+function openGoodsInSupplierPlaced(){ showView('view-goods-in-supplier'); }
+
+let giPlacedRange = '1w';
+let giPlacedExpected = '';
+let giOrdersLoad = 0;
+
+function openGoodsInOrdersPlaced(){
+  showView('view-goods-in-orders');
+  loadGoodsInOrdersPlaced();
+}
+function setGoodsInOrderRange(range){
+  giPlacedRange = range;
+  loadGoodsInOrdersPlaced();
+}
+function setGoodsInOrderExpected(expected){
+  giPlacedExpected = giPlacedExpected === expected ? '' : expected;
+  loadGoodsInOrdersPlaced();
+}
+function syncGoodsInOrderFilters(){
+  document.querySelectorAll('[data-gi-range]').forEach(btn => {
+    btn.classList.toggle('on', btn.getAttribute('data-gi-range') === giPlacedRange);
+  });
+  document.querySelectorAll('[data-gi-expected]').forEach(btn => {
+    btn.classList.toggle('on', btn.getAttribute('data-gi-expected') === giPlacedExpected);
+  });
+}
+function giFormatOrdered(value){
+  const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if(!m) return '—';
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const month = months[Number(m[2]) - 1] || '';
+  return Number(m[3]) + ' ' + month + ' ' + m[1] + ', ' + m[4] + ':' + m[5];
+}
+async function loadGoodsInOrdersPlaced(){
+  const box = document.getElementById('giOrdersBox');
+  if(!box) return;
+  syncGoodsInOrderFilters();
+  const load = ++giOrdersLoad;
+  box.innerHTML = '<div class="loading">Loading…</div>';
+  const params = new URLSearchParams({ range: giPlacedRange });
+  if(giPlacedExpected) params.set('expected', giPlacedExpected);
+  try{
+    const data = await apiGet('goodsin/placed-orders?' + params.toString());
+    if(load !== giOrdersLoad) return;
+    const orders = (data && data.orders) || [];
+    if(!orders.length){
+      box.innerHTML = '<div class="empty-hint">No orders in this range.</div>';
+      return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'gi-table-wrap';
+    const table = document.createElement('table');
+    table.className = 'gi-table';
+    table.innerHTML = '<thead><tr><th>Supplier</th><th>Ordered</th><th>Person</th><th>Expected on</th></tr></thead>';
+    const tbody = document.createElement('tbody');
+    orders.forEach(row => {
+      const id = Number(row.order_id);
+      if(!id) return;
+      const tr = document.createElement('tr');
+      const expected = /^\d{4}-\d{2}-\d{2}$/.test(String(row.expected_on || '')) ? String(row.expected_on) : '';
+      tr.innerHTML =
+        '<td>' + escapeHtml(row.supplier_name || '—') + '</td>' +
+        '<td>' + escapeHtml(giFormatOrdered(row.ordered_at)) + '</td>' +
+        '<td>' + escapeHtml(row.ordered_by || '—') + '</td>' +
+        '<td><input type="date" aria-label="Expected on" value="' + expected + '"></td>';
+      const input = tr.querySelector('input');
+      input.addEventListener('change', () => saveGoodsInExpected(id, input.value, input));
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    box.innerHTML = '';
+    box.appendChild(wrap);
+  }catch(e){
+    if(load !== giOrdersLoad) return;
+    const msg = !e || e.message === 'Failed to fetch' ? 'Could not load orders.' : (e.message || 'Could not load orders.');
+    if(!e.silent) box.innerHTML = '<div class="empty-hint">' + escapeHtml(msg) + '</div>';
+  }
+}
+async function saveGoodsInExpected(id, value, input){
+  input.disabled = true;
+  try{
+    await apiPut('goodsin/placed-orders/' + encodeURIComponent(id) + '/expected', { expected_on: value || null });
+    toast(value ? 'Expected date saved' : 'Expected date cleared');
+    loadGoodsInOrdersPlaced();
+  }catch(e){
+    input.disabled = false;
+    if(!e.silent) toast(e.message || 'Could not save the expected date');
+  }
+}
 function openListType(type){
   if(type==='WAREHOUSE'){ showView('view-warehouse-hub'); return; }
   if(type==='RETAIL'){ showView('view-retail-home'); return; }
