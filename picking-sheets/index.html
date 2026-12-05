@@ -1277,8 +1277,8 @@
   <div class="login-card">
     <img src="../assets/hallan-logo.png" alt="Hallan Cash & Carry" style="width:180px;max-width:70%;margin:0 auto 18px;display:block;">
     <h2>Hallan Picking Sheets</h2>
-    <p>Enter your username and passcode to continue</p>
-    <input type="text" id="loginName" placeholder="Your username" autocomplete="off">
+    <p>Enter your username or email and passcode to continue</p>
+    <input type="text" id="loginName" placeholder="Your username or email" autocomplete="off">
     <input type="password" id="loginPass" placeholder="Your passcode" autocomplete="off" style="margin-top:8px;">
     <button class="btn-primary" id="loginBtn" onclick="doLogin()">Enter</button>
     <div class="login-err" id="loginErr"></div>
@@ -5452,7 +5452,7 @@ async function doLogin(){
   const btn = document.getElementById('loginBtn');
   const errEl = document.getElementById('loginErr');
   errEl.textContent = '';
-  if(!name || !pass){ errEl.textContent = 'Enter your username and passcode.'; return; }
+  if(!name || !pass){ errEl.textContent = 'Enter your username or email and passcode.'; return; }
   btn.disabled = true; btn.textContent = 'Checking…';
   loginDeviceRejected = false;
   try{
@@ -5565,6 +5565,26 @@ function showApp(){
   switchAuthView('app');
   renderHomeTiles();
   goHome();
+  refreshPortalGrants();
+}
+// The saved session can be years old. The home tiles follow whatever
+// sections the API has for this person now. portalCan itself is unchanged,
+// and the token stays the one already saved.
+async function refreshPortalGrants(){
+  if(!portalSession || !portalSession.token) return;
+  try{
+    const me = await apiGet('portal/me');
+    if(!portalSession || !portalSession.token) return;
+    savePortalSession({
+      token: portalSession.token,
+      name: me.name || portalSession.name,
+      role: me.role || portalSession.role,
+      modules: Array.isArray(me.modules) ? me.modules : (portalSession.modules || [])
+    });
+    renderHomeTiles();
+  }catch(e){
+    // A 401 already signs out inside apiThrow. Anything else keeps the saved session.
+  }
 }
 // Hides any home-screen tile the signed-in person hasn't been given access
 // to, and reveals the two admin-only tiles (Manage Users / Add IP Address)
