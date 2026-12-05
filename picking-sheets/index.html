@@ -23942,7 +23942,9 @@ function renderFrontSheetUploadResult(data){
     if(row.copy_error) lines.push(row.barcode + ' was saved, but this PC could not put the file in Hallan supplier invoices.');
   });
   (data.duplicates || []).forEach(row => {
-    lines.push((row.barcode || 'A barcode') + ' was already saved and was left as it is.');
+    if(row.stored === 'database' && !row.copy_error) lines.push((row.barcode || 'That invoice') + ' is in Hallan supplier invoices.');
+    else lines.push((row.barcode || 'A barcode') + ' was already saved and was left as it is.');
+    if(row.copy_error) lines.push(row.barcode + ' was saved, but this PC could not put the file in Hallan supplier invoices.');
   });
   (data.unrecognized || []).forEach(code => {
     lines.push(code + ' did not match a printed front sheet, so those pages were not saved.');
@@ -23991,7 +23993,7 @@ async function uploadFrontSheetInvoices(){
     });
     if(!res.ok) await apiThrow(res, 'POST', 'invoices/front-sheets/upload');
     const data = await res.json();
-    for(const row of data.saved || []){
+    for(const row of [...(data.saved || []), ...(data.duplicates || [])]){
       if(row.stored === 'database') row.copy_error = !(await copySavedFrontSheetToFolder(row));
     }
     renderFrontSheetUploadResult(data);
