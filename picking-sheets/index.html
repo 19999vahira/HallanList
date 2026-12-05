@@ -203,6 +203,18 @@
   table.gi-table input[type="date"]{
     font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;
   }
+  button.gi-redcard.gi-done{background:#d8f3df;border-color:#8fcea0;color:#145c32;}
+  button.gi-redcard.gi-done:hover{background:#c6ebcf;border-color:#6fbf86;}
+  button.gi-block{
+    display:block;width:100%;max-width:460px;text-align:left;margin:0 0 10px;padding:14px 16px;
+    border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-family:inherit;
+  }
+  button.gi-block:hover{border-color:#7eb6dc;background:#f4faff;}
+  button.gi-block strong{display:block;font-size:14px;color:var(--ink,#1a2233);}
+  button.gi-block span{display:block;margin-top:4px;font-size:12px;color:var(--text-dim);}
+  table.gi-invoice input[type="number"]{
+    width:76px;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;
+  }
 
   /* Restaurant Orders: product cards, styled like a storefront grid rather than a list */
   .restaurant-card-grid{
@@ -1531,8 +1543,9 @@
       <p>Choose a step. More options will sit here as circles.</p>
     </div>
     <div class="gi-orbs">
-      <button type="button" class="gi-orb" onclick="openGoodsInSupplierPlaced()">Supplier order placed</button>
+      <button type="button" class="gi-orb" onclick="openGoodsInOrdersPlaced()">Supplier order placed</button>
       <button type="button" class="gi-orb" id="giScanOrb" style="display:none;" onclick="openGoodsInScanList()">Scan goods</button>
+      <button type="button" class="gi-orb" id="giInvoiceOrb" style="display:none;" onclick="openGoodsInInvoiceList()">Invoices</button>
     </div>
   </div>
 
@@ -1570,7 +1583,6 @@
     <div class="crumbrow">
       <button onclick="goHome()">Home</button><span class="sep">/</span>
       <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
-      <button onclick="openGoodsInSupplierPlaced()">Supplier order placed</button><span class="sep">/</span>
       <span class="current">Orders placed</span>
     </div>
     <div class="hero">
@@ -1619,6 +1631,82 @@
       <div class="gi-new-err" id="giNewErr"></div>
     </div>
     <div id="giOrdersBox"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div id="view-goods-in-invoices" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <span class="current">Invoices</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2>Invoices</h2>
+      <p>Finished scans. Open one to invoice it and send any price changes.</p>
+    </div>
+    <div id="giInvoiceList"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div id="view-goods-in-invoice-stages" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceList()">Invoices</button><span class="sep">/</span>
+      <span class="current" id="giStageLabel">Scan</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2 id="giStageTitle">Scan</h2>
+      <p>Invoicing and price changes start red. Each one turns green after Finished.</p>
+    </div>
+    <div class="gi-redgrid">
+      <button type="button" class="gi-redcard" id="giInvoicingCard" onclick="openGoodsInInvoicing()">Invoicing</button>
+      <button type="button" class="gi-redcard" id="giPriceCard" onclick="openGoodsInPriceChanges()">Price changes</button>
+    </div>
+  </div>
+
+  <div id="view-goods-in-invoicing" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceList()">Invoices</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceStages()">Stages</button><span class="sep">/</span>
+      <span class="current">Invoicing</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2 id="giInvoicingTitle">Invoicing</h2>
+      <p>Name, barcode, and quantity come from the scan. Change a cost and it saves itself.</p>
+    </div>
+    <div class="actionbar">
+      <span></span>
+      <button class="btn-amber" onclick="finishGoodsInInvoicing()">Finished</button>
+    </div>
+    <div id="giInvoicingBox"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div id="view-goods-in-price-changes" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceList()">Invoices</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceStages()">Stages</button><span class="sep">/</span>
+      <span class="current">Price changes</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2 id="giPriceTitle">Price changes</h2>
+      <p>Prices changed on invoicing, with the selling price beside each one.</p>
+    </div>
+    <div class="actionbar">
+      <span></span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn-ghost" onclick="downloadGoodsInPriceChanges()">Download</button>
+        <button class="btn-ghost" onclick="downloadGoodsInRetailCSV()">Retail CSV</button>
+        <button class="btn-amber" onclick="finishGoodsInPriceChanges()">Finished</button>
+      </div>
+    </div>
+    <div id="giPriceBox"><div class="loading">Loading…</div></div>
   </div>
 
   <!-- LABEL PRINTER: SAVED LABELS -->
@@ -5998,6 +6086,7 @@ function goHome(){ showView('view-home'); }
 function openGoodsIn(){
   showView('view-goods-in');
   refreshGoodsInScanOrb();
+  refreshGoodsInInvoiceOrb();
 }
 let giScanOrders = [];
 let goodsInFromGoodsIn = false;
@@ -6087,6 +6176,335 @@ async function openGoodsInOrderScan(orderId){
   }
 }
 function openGoodsInSupplierPlaced(){ showView('view-goods-in-supplier'); }
+
+async function refreshGoodsInInvoiceOrb(){
+  const orb = document.getElementById('giInvoiceOrb');
+  if(!orb) return;
+  try{
+    const data = await apiGet('goodsin/finished-sessions');
+    const sessions = (data && data.sessions) || [];
+    orb.style.display = sessions.length ? '' : 'none';
+  }catch(e){
+    orb.style.display = 'none';
+  }
+}
+let giInvoiceSessions = [];
+let giInvoiceSession = null;
+let giInvoiceLines = [];
+const giInvoiceDirty = new Set();
+let giInvoiceTimer = null;
+
+function openGoodsInInvoiceList(){
+  showView('view-goods-in-invoices');
+  loadGoodsInInvoiceList();
+}
+async function loadGoodsInInvoiceList(){
+  const box = document.getElementById('giInvoiceList');
+  if(!box) return;
+  box.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const data = await apiGet('goodsin/finished-sessions');
+    giInvoiceSessions = (data && data.sessions) || [];
+    if(!giInvoiceSessions.length){
+      box.innerHTML = '<div class="empty-hint">No finished scans yet.</div>';
+      refreshGoodsInInvoiceOrb();
+      return;
+    }
+    box.innerHTML = '';
+    giInvoiceSessions.forEach(session => {
+      const id = Number(session.session_id);
+      if(!id) return;
+      const count = Number(session.item_count) || 0;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gi-block';
+      const name = document.createElement('strong');
+      name.textContent = session.supplier_name || 'Supplier';
+      const meta = document.createElement('span');
+      meta.textContent = count + (count === 1 ? ' item' : ' items') + ' · ' + giFormatOrdered(session.completed_on);
+      btn.appendChild(name);
+      btn.appendChild(meta);
+      btn.addEventListener('click', () => openGoodsInInvoiceStages(id));
+      box.appendChild(btn);
+    });
+  }catch(e){
+    const msg = !e || e.message === 'Failed to fetch' ? 'Could not load finished scans.' : (e.message || 'Could not load finished scans.');
+    if(!e.silent) box.innerHTML = '<div class="empty-hint">' + escapeHtml(msg) + '</div>';
+  }
+}
+function giInvoiceCost(line){
+  if(line.box_price == null || !Number(line.qty_per_box)) return null;
+  return Number(line.box_price) / Number(line.qty_per_box);
+}
+function giInvoiceTotalQty(line){
+  if(line.qty_box == null || line.qty_per_box == null) return null;
+  return Number(line.qty_box) * Number(line.qty_per_box);
+}
+function giInvoiceTotalCost(line){
+  if(line.box_price == null || line.qty_box == null) return null;
+  return Number(line.box_price) * Number(line.qty_box);
+}
+function giInvoiceMargin(line){
+  const cost = giInvoiceCost(line);
+  if(cost == null || line.retail_price == null || Number(line.retail_price) === 0) return null;
+  return (Number(line.retail_price) - cost) / Number(line.retail_price) * 100;
+}
+function giInvoiceChanged(line){
+  return line.cost_edited === 'Y' || line.retail_edited === 'Y';
+}
+async function giInvoiceLoad(sessionId){
+  const data = await apiGet('goodsin/sessions/' + sessionId + '/invoice');
+  giInvoiceSession = data.session;
+  giInvoiceLines = data.lines || [];
+  return data;
+}
+function giInvoicePaintStages(){
+  const name = (giInvoiceSession && giInvoiceSession.supplier_name) || 'Scan';
+  const label = document.getElementById('giStageLabel');
+  const title = document.getElementById('giStageTitle');
+  if(label) label.textContent = name;
+  if(title) title.textContent = name;
+  const invoicing = document.getElementById('giInvoicingCard');
+  const price = document.getElementById('giPriceCard');
+  if(invoicing) invoicing.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.invoicing_done === 'Y');
+  if(price) price.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.price_done === 'Y');
+}
+async function openGoodsInInvoiceStages(sessionId){
+  const id = Number(sessionId || (giInvoiceSession && giInvoiceSession.session_id));
+  if(!id){ openGoodsInInvoiceList(); return; }
+  showView('view-goods-in-invoice-stages');
+  try{
+    await giInvoiceLoad(id);
+    giInvoicePaintStages();
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not open this scan');
+  }
+}
+function giInvoiceNumText(value, digits){
+  if(value == null || Number.isNaN(Number(value))) return '—';
+  return digits == null ? String(value) : Number(value).toFixed(digits);
+}
+function giInvoiceInputValue(value){
+  return value == null || value === '' ? '' : value;
+}
+function renderGoodsInInvoicing(){
+  const box = document.getElementById('giInvoicingBox');
+  const title = document.getElementById('giInvoicingTitle');
+  if(title) title.textContent = (giInvoiceSession && giInvoiceSession.supplier_name) || 'Invoicing';
+  if(!box) return;
+  if(!giInvoiceLines.length){
+    box.innerHTML = '<div class="empty-hint">This scan has no items.</div>';
+    return;
+  }
+  const wrap = document.createElement('div');
+  wrap.className = 'gi-table-wrap';
+  const table = document.createElement('table');
+  table.className = 'gi-table gi-invoice';
+  table.innerHTML = '<thead><tr>' +
+    '<th>Name as per Invoice</th><th>Description as per Vector</th><th>Barcode</th>' +
+    '<th>Qty as Box</th><th>Qty per Box</th><th>Box Price</th><th>Cost / Unit</th>' +
+    '<th>Retail Price</th><th>Total Qty</th><th>Total Cost</th><th>Margin</th>' +
+    '<th>Pack Size (Prev)</th><th>Previous Cost</th></tr></thead>';
+  const tbody = document.createElement('tbody');
+  giInvoiceLines.forEach(line => {
+    const id = Number(line.item_id);
+    const margin = giInvoiceMargin(line);
+    const below = margin != null && margin < (Number(line.min_margin_pct) || 38);
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + escapeHtml(line.item_name || '—') + '</td>' +
+      '<td>' + escapeHtml(line.item_name || '—') + '</td>' +
+      '<td>' + escapeHtml(line.barcode || '—') + '</td>' +
+      '<td><input type="number" min="0" step="0.001" data-field="qty_box" value="' + giInvoiceInputValue(line.qty_box) + '"></td>' +
+      '<td><input type="number" min="0" step="0.001" data-field="qty_per_box" value="' + giInvoiceInputValue(line.qty_per_box) + '"></td>' +
+      '<td><input type="number" min="0" step="0.01" data-field="box_price" value="' + giInvoiceInputValue(line.box_price) + '"></td>' +
+      '<td id="giCost-' + id + '">' + giInvoiceNumText(giInvoiceCost(line), 2) + '</td>' +
+      '<td><input type="number" min="0" step="0.01" data-field="retail_price" value="' + giInvoiceInputValue(line.retail_price) + '"></td>' +
+      '<td id="giTotalQty-' + id + '">' + giInvoiceNumText(giInvoiceTotalQty(line), null) + '</td>' +
+      '<td id="giTotalCost-' + id + '">' + giInvoiceNumText(giInvoiceTotalCost(line), 2) + '</td>' +
+      '<td id="giMargin-' + id + '"' + (below ? ' style="color:var(--danger);font-weight:700;"' : '') + '>' + (margin == null ? '—' : margin.toFixed(1) + '%') + '</td>' +
+      '<td>' + giInvoiceNumText(line.pack_size_previous, null) + '</td>' +
+      '<td>' + giInvoiceNumText(line.previous_cost, 2) + '</td>';
+    tr.querySelectorAll('input').forEach(input => {
+      input.addEventListener('change', () => giInvoiceEdit(id, input.getAttribute('data-field'), input.value));
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  box.innerHTML = '';
+  box.appendChild(wrap);
+}
+function giInvoiceRefreshDerived(line){
+  const id = Number(line.item_id);
+  const cost = document.getElementById('giCost-' + id);
+  const totalQty = document.getElementById('giTotalQty-' + id);
+  const totalCost = document.getElementById('giTotalCost-' + id);
+  const marginCell = document.getElementById('giMargin-' + id);
+  if(cost) cost.textContent = giInvoiceNumText(giInvoiceCost(line), 2);
+  if(totalQty) totalQty.textContent = giInvoiceNumText(giInvoiceTotalQty(line), null);
+  if(totalCost) totalCost.textContent = giInvoiceNumText(giInvoiceTotalCost(line), 2);
+  if(marginCell){
+    const margin = giInvoiceMargin(line);
+    const below = margin != null && margin < (Number(line.min_margin_pct) || 38);
+    marginCell.textContent = margin == null ? '—' : margin.toFixed(1) + '%';
+    marginCell.style.color = below ? 'var(--danger)' : '';
+    marginCell.style.fontWeight = below ? '700' : '';
+  }
+}
+function giInvoiceEdit(itemId, field, raw){
+  const line = giInvoiceLines.find(row => Number(row.item_id) === Number(itemId));
+  if(!line) return;
+  if(raw === '') line[field] = null;
+  else {
+    const n = Number(raw);
+    if(!Number.isFinite(n) || n < 0) return;
+    line[field] = n;
+  }
+  if(field === 'retail_price') line.retail_edited = 'Y';
+  else line.cost_edited = 'Y';
+  giInvoiceDirty.add(Number(itemId));
+  giInvoiceRefreshDerived(line);
+  clearTimeout(giInvoiceTimer);
+  giInvoiceTimer = setTimeout(giInvoiceFlush, 400);
+}
+async function giInvoiceFlush(){
+  const ids = [...giInvoiceDirty];
+  giInvoiceDirty.clear();
+  if(!giInvoiceSession) return;
+  for(const itemId of ids){
+    const line = giInvoiceLines.find(row => Number(row.item_id) === itemId);
+    if(!line) continue;
+    try{
+      await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-lines/' + itemId, {
+        qty_box: line.qty_box,
+        qty_per_box: line.qty_per_box,
+        box_price: line.box_price,
+        retail_price: line.retail_price,
+        cost_edited: line.cost_edited,
+        retail_edited: line.retail_edited
+      });
+    }catch(e){
+      giInvoiceDirty.add(itemId);
+      if(!e.silent) toast(e.message || 'Could not save that line');
+    }
+  }
+}
+async function openGoodsInInvoicing(){
+  if(!giInvoiceSession){ openGoodsInInvoiceList(); return; }
+  showView('view-goods-in-invoicing');
+  const box = document.getElementById('giInvoicingBox');
+  if(box) box.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    await giInvoiceLoad(giInvoiceSession.session_id);
+    renderGoodsInInvoicing();
+  }catch(e){
+    if(box && !e.silent) box.innerHTML = '<div class="empty-hint">' + escapeHtml(e.message || 'Could not load invoicing.') + '</div>';
+  }
+}
+async function finishGoodsInInvoicing(){
+  if(!giInvoiceSession) return;
+  clearTimeout(giInvoiceTimer);
+  await giInvoiceFlush();
+  try{
+    await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'invoicing' });
+    giInvoiceSession.invoicing_done = 'Y';
+    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not finish invoicing');
+  }
+}
+function renderGoodsInPriceChanges(){
+  const box = document.getElementById('giPriceBox');
+  const title = document.getElementById('giPriceTitle');
+  if(title) title.textContent = (giInvoiceSession && giInvoiceSession.supplier_name) || 'Price changes';
+  if(!box) return;
+  const changed = giInvoiceLines.filter(giInvoiceChanged);
+  if(!changed.length){
+    box.innerHTML = '<div class="empty-hint">No prices have been changed yet.</div>';
+    return;
+  }
+  const wrap = document.createElement('div');
+  wrap.className = 'gi-table-wrap';
+  const table = document.createElement('table');
+  table.className = 'gi-table';
+  table.innerHTML = '<thead><tr><th>Description</th><th>Cost / Unit</th><th>Selling Price</th><th>Barcode</th></tr></thead>';
+  const tbody = document.createElement('tbody');
+  changed.forEach(line => {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + escapeHtml(line.item_name || '—') + '</td>' +
+      '<td>' + escapeHtml(giInvoiceNumText(giInvoiceCost(line), 2)) + '</td>' +
+      '<td>' + escapeHtml(giInvoiceNumText(line.retail_price, 2)) + '</td>' +
+      '<td>' + escapeHtml(line.barcode || '—') + '</td>';
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  box.innerHTML = '';
+  box.appendChild(wrap);
+}
+async function openGoodsInPriceChanges(){
+  if(!giInvoiceSession){ openGoodsInInvoiceList(); return; }
+  showView('view-goods-in-price-changes');
+  const box = document.getElementById('giPriceBox');
+  if(box) box.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    await giInvoiceLoad(giInvoiceSession.session_id);
+    renderGoodsInPriceChanges();
+  }catch(e){
+    if(box && !e.silent) box.innerHTML = '<div class="empty-hint">' + escapeHtml(e.message || 'Could not load price changes.') + '</div>';
+  }
+}
+function giInvoiceRetailRows(){
+  const supplier = (giInvoiceSession && giInvoiceSession.supplier_name) || '';
+  return giInvoiceLines.filter(giInvoiceChanged).map(line => {
+    const cost = giInvoiceCost(line);
+    const barcode = String(line.barcode || '').split(',')[0].trim();
+    return {
+      'Description as per Vector': line.item_name || '',
+      'Qty per Box': line.qty_per_box == null ? '' : line.qty_per_box,
+      'Cost / Unit': cost == null ? '' : cost.toFixed(2),
+      'Selling Price': line.retail_price == null ? '' : Number(line.retail_price).toFixed(2),
+      'Barcode': barcode,
+      'Department': line.department_name || 'Other',
+      'Supplier': supplier
+    };
+  });
+}
+function downloadGoodsInPriceChanges(){
+  const rows = giInvoiceLines.filter(giInvoiceChanged).map(line => ({
+    'Description': line.item_name || '',
+    'Cost / Unit': giInvoiceCost(line) == null ? '' : giInvoiceCost(line).toFixed(2),
+    'Selling Price': line.retail_price == null ? '' : Number(line.retail_price).toFixed(2),
+    'Barcode': line.barcode || ''
+  }));
+  if(!rows.length){ toast('No prices have been changed yet.'); return; }
+  const supplier = String((giInvoiceSession && giInvoiceSession.supplier_name) || 'prices').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  downloadFixedNameCSV('goods-in-price-changes-' + supplier + '.csv', ['Description', 'Cost / Unit', 'Selling Price', 'Barcode'], rows);
+}
+async function downloadGoodsInRetailCSV(){
+  clearTimeout(giInvoiceTimer);
+  await giInvoiceFlush();
+  const headers = ['Description as per Vector', 'Qty per Box', 'Cost / Unit', 'Selling Price', 'Barcode', 'Department', 'Supplier'];
+  const rows = giInvoiceRetailRows();
+  if(!rows.length){ toast('No prices have been changed yet.'); return; }
+  const fileName = 'invoice-retail-veg.csv';
+  downloadFixedNameCSV(fileName, headers, rows);
+  apiPost('vector-import/queue', { file_name: fileName, csv_content: buildCSVText(headers, rows), type: 'RETAIL' })
+    .then(res => { if(res && res.queue_id) trackVectorImportStatus(res.queue_id, 'RETAIL'); })
+    .catch(e => console.error('Could not queue retail CSV for remote import', e));
+}
+async function finishGoodsInPriceChanges(){
+  if(!giInvoiceSession) return;
+  try{
+    await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'price' });
+    giInvoiceSession.price_done = 'Y';
+    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not finish price changes');
+  }
+}
 
 let giPlacedRange = '1w';
 let giPlacedExpected = '';
@@ -18614,7 +19032,7 @@ async function finishScanGoodsSession(){
     toast('Scan finished — expiry dates are saved permanently.');
     if(goodsInFromGoodsIn){
       goodsInFromGoodsIn = false;
-      openGoodsInScanList();
+      openGoodsIn();
     }else{
       openScanGoodsHub();
     }
