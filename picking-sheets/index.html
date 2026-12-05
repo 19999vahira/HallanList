@@ -1872,7 +1872,7 @@
     <div class="hero">
       <div class="eyebrow">Goods In</div>
       <h2 id="giFrontTitle">Front sheet</h2>
-      <p>Supplier and date are filled from this scan. Add damages, extras, and missing items, then print the front page with its barcode.</p>
+      <p>Supplier and date are filled from this scan. Scan a barcode or search by name to add damages, extras, and missing items. The price comes from the item and can be changed. Then print the front page with its barcode.</p>
     </div>
     <div class="actionbar">
       <span></span>
@@ -7132,8 +7132,21 @@ function giDiscPayload(lines){
   return lines.map(line => ({
     kind: line.kind,
     note: line.note,
-    solution: line.solution || ''
+    solution: line.solution || '',
+    price: line.price == null || line.price === '' ? '' : line.price
   }));
+}
+function giFrontPriceValue(value){
+  if(value == null || value === '') return '';
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? String(Math.round(n * 100) / 100) : '';
+}
+const giFrontSearchTimers = {};
+function giFrontAddItem(kind, name, price){
+  const note = String(name || '').trim();
+  if(!note) return;
+  giFrontLines.push({ kind, note, solution: '', price: giFrontPriceValue(price) });
+  renderGoodsInFrontSheet();
 }
 async function giFrontSaveLines(){
   await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies', {
@@ -7145,6 +7158,7 @@ function renderGoodsInFrontSheet(){
   const title = document.getElementById('giFrontTitle');
   if(title) title.textContent = (giInvoiceSession && giInvoiceSession.supplier_name) || 'Front sheet';
   if(!box) return;
+  Object.keys(giFrontSearchTimers).forEach(key => clearTimeout(giFrontSearchTimers[key]));
   box.innerHTML = '';
   GI_DISC_KINDS.forEach(([kind, label]) => {
     const wrap = document.createElement('div');
@@ -7156,9 +7170,18 @@ function renderGoodsInFrontSheet(){
     const list = document.createElement('div');
     giFrontLines.filter(line => line.kind === kind).forEach(line => {
       const row = document.createElement('div');
-      row.style.cssText = 'display:flex;justify-content:space-between;gap:8px;padding:4px 0;';
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 0;';
       const name = document.createElement('span');
+      name.style.flex = '1';
       name.textContent = line.note;
+      const price = document.createElement('input');
+      price.type = 'number';
+      price.min = '0';
+      price.step = '0.01';
+      price.placeholder = 'Price';
+      price.value = giFrontPriceValue(line.price);
+      price.style.cssText = 'width:96px;margin:0;';
+      price.addEventListener('input', () => { line.price = price.value; });
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'btn-ghost';
@@ -7168,53 +7191,92 @@ function renderGoodsInFrontSheet(){
         renderGoodsInFrontSheet();
       });
       row.appendChild(name);
+      row.appendChild(price);
       row.appendChild(remove);
       list.appendChild(row);
     });
     wrap.appendChild(list);
-    const tools = document.createElement('div');
-    tools.className = 'scanmanual';
-    tools.style.marginTop = '8px';
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.placeholder = 'Type a note or barcode';
-    input.autocomplete = 'off';
-    const add = document.createElement('button');
-    add.type = 'button';
-    add.className = 'btn-ghost';
-    add.textContent = 'Add';
-    const scan = document.createElement('button');
-    scan.type = 'button';
-    scan.className = 'btn-ghost';
-    scan.textContent = 'Barcode';
-    const addNote = () => {
-      const note = input.value.trim();
-      if(!note) return;
-      giFrontLines.push({ kind, note, solution: '' });
-      input.value = '';
-      renderGoodsInFrontSheet();
-    };
-    add.addEventListener('click', addNote);
-    input.addEventListener('keydown', event => {
-      if(event.key === 'Enter'){ event.preventDefault(); addNote(); }
-    });
-    scan.addEventListener('click', async () => {
-      const code = input.value.trim();
-      if(!code){ toast('Enter a barcode'); return; }
+    const scanRow = document.createElement('div');
+    scanRow.className = 'scanmanual';
+    scanRow.style.marginTop = '8px';
+    const barcode = document.createElement('input');
+    barcode.type = 'text';
+    barcode.placeholder = 'Scan or type a barcode';
+    barcode.autocomplete = 'off';
+    barcode.setAttribute('autocapitalize', 'off');
+    const lookUp = document.createElement('button');
+    lookUp.type = 'button';
+    lookUp.className = 'btn-ghost';
+    lookUp.textContent = 'Look up';
+    let looking = false;
+    const lookUpBarcode = async () => {
+      const code = barcode.value.trim();
+      if(!code || looking) return;
+      looking = true;
+      clearTimeout(giFrontSearchTimers[kind + '-scan']);
+      lookUp.disabled = true;
       try{
         const data = await apiGet('goodsin/barcode/' + encodeURIComponent(code));
-        if(!data.item){ toast('No stock item found for barcode ' + code); return; }
-        giFrontLines.push({ kind, note: data.item.name, solution: '' });
-        input.value = '';
-        renderGoodsInFrontSheet();
+        if(!data.item){ toast('No stock item found for barcode ' + code); barcode.focus(); return; }
+        giFrontAddItem(kind, data.item.name, data.item.retail_price);
       }catch(e){
         if(!e.silent) toast(e.message || 'Could not look up that barcode');
+      }finally{
+        looking = false;
+        lookUp.disabled = false;
       }
+    };
+    barcode.addEventListener('keydown', event => {
+      if(event.key === 'Enter'){ event.preventDefault(); lookUpBarcode(); }
     });
-    tools.appendChild(input);
-    tools.appendChild(add);
-    tools.appendChild(scan);
-    wrap.appendChild(tools);
+    barcode.addEventListener('input', () => {
+      clearTimeout(giFrontSearchTimers[kind + '-scan']);
+      const code = barcode.value.trim();
+      if(!code) return;
+      giFrontSearchTimers[kind + '-scan'] = setTimeout(lookUpBarcode, 300);
+    });
+    lookUp.addEventListener('click', lookUpBarcode);
+    scanRow.appendChild(barcode);
+    scanRow.appendChild(lookUp);
+    wrap.appendChild(scanRow);
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.placeholder = 'Search item name…';
+    nameInput.autocomplete = 'off';
+    nameInput.style.marginTop = '6px';
+    const results = document.createElement('div');
+    results.className = 'searchresults';
+    nameInput.addEventListener('input', () => {
+      clearTimeout(giFrontSearchTimers[kind + '-name']);
+      const q = nameInput.value.trim();
+      if(q.length < 2){ results.innerHTML = ''; return; }
+      results.innerHTML = '<div class="empty-hint">Searching…</div>';
+      giFrontSearchTimers[kind + '-name'] = setTimeout(async () => {
+        try{
+          const data = await apiGet('stock/search/?q=' + encodeURIComponent(q));
+          const items = data.items || [];
+          if(!items.length){
+            results.innerHTML = '<div class="empty-hint">No matches in vestock</div>';
+            return;
+          }
+          results.innerHTML = '';
+          items.forEach(it => {
+            const div = document.createElement('div');
+            div.className = 'searchresult';
+            div.setAttribute('role', 'button');
+            div.tabIndex = 0;
+            div.innerHTML = `<div class="sname">${escapeHtml(it.name)}</div><div class="sstock">${scanPriceText(it.retail_price)} · ${it.quantity} in stock</div>`;
+            div.addEventListener('click', () => giFrontAddItem(kind, it.name, it.retail_price));
+            results.appendChild(div);
+          });
+        }catch(e){
+          results.innerHTML = '<div class="empty-hint" style="color:var(--danger)">Search failed</div>';
+          console.error(e);
+        }
+      }, 300);
+    });
+    wrap.appendChild(nameInput);
+    wrap.appendChild(results);
     box.appendChild(wrap);
   });
 }
@@ -7227,7 +7289,12 @@ async function openGoodsInFrontSheet(){
     const data = await apiGet('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies');
     if(supplier) supplier.value = data.supplier_name || giInvoiceSession.supplier_name || '';
     if(date) date.value = data.sheet_date || giInvoiceSession.completed_on || giFrontToday();
-    giFrontLines = (data.lines || []).map(line => ({ kind: line.kind, note: line.note, solution: line.solution || '' }));
+    giFrontLines = (data.lines || []).map(line => ({
+      kind: line.kind,
+      note: line.note,
+      solution: line.solution || '',
+      price: giFrontPriceValue(line.price)
+    }));
     renderGoodsInFrontSheet();
   }catch(e){
     if(!e.silent) toast(e.message || 'Could not open the front sheet');
@@ -7307,7 +7374,7 @@ function renderGoodsInDiscrepancies(){
   giDiscLines.forEach(line => {
     const tr = document.createElement('tr');
     const name = document.createElement('td');
-    name.textContent = line.note || '—';
+    name.textContent = line.note ? (line.note + (giFrontPriceValue(line.price) ? ' — £' + Number(line.price).toFixed(2) : '')) : '—';
     const type = document.createElement('td');
     type.textContent = labels[line.kind] || line.kind;
     const solution = document.createElement('td');
@@ -7336,7 +7403,8 @@ async function openGoodsInDiscrepancies(){
     giDiscLines = (data.lines || []).map(line => ({
       kind: line.kind,
       note: line.note,
-      solution: line.solution || ''
+      solution: line.solution || '',
+      price: giFrontPriceValue(line.price)
     }));
     renderGoodsInDiscrepancies();
   }catch(e){
