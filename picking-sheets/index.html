@@ -1657,12 +1657,14 @@
     <div class="hero">
       <div class="eyebrow">Goods In</div>
       <h2 id="giStageTitle">Scan</h2>
-      <p>Invoicing, price changes, and quantity update start red. Each one turns green after Finished.</p>
+      <p>Each stage starts red and turns green after Finished.</p>
     </div>
     <div class="gi-redgrid">
       <button type="button" class="gi-redcard" id="giInvoicingCard" onclick="openGoodsInInvoicing()">Invoicing</button>
       <button type="button" class="gi-redcard" id="giPriceCard" onclick="openGoodsInPriceChanges()">Price changes</button>
       <button type="button" class="gi-redcard" id="giQtyCard" onclick="openGoodsInQuantity()">Quantity update</button>
+      <button type="button" class="gi-redcard" id="giFrontCard" onclick="openGoodsInFrontSheet()">Front sheet</button>
+      <button type="button" class="gi-redcard" id="giDiscCard" onclick="openGoodsInDiscrepancies()">Discrepancies</button>
     </div>
   </div>
 
@@ -1732,6 +1734,75 @@
       </div>
     </div>
     <div id="giQtyBox"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div id="view-goods-in-front-sheet" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceList()">Invoices</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceStages()">Stages</button><span class="sep">/</span>
+      <span class="current">Front sheet</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2 id="giFrontTitle">Front sheet</h2>
+      <p>Supplier and date are filled from this scan. Add damages, extras, and missing items, then print the front page with its barcode.</p>
+    </div>
+    <div class="actionbar">
+      <span></span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn-ghost" id="giFrontPrintBtn" onclick="printGoodsInFrontSheet()">Print</button>
+        <button class="btn-amber" onclick="finishGoodsInFrontSheet()">Finished</button>
+      </div>
+    </div>
+    <div class="lbl-panel" style="max-width:860px;">
+      <div class="lbl-f" style="margin-bottom:10px;">
+        <label for="giFrontSupplier">Supplier name</label>
+        <input type="text" id="giFrontSupplier" autocomplete="off">
+      </div>
+      <div class="lbl-f" style="margin-bottom:10px;max-width:220px;">
+        <label for="giFrontDate">Date</label>
+        <input type="date" id="giFrontDate">
+      </div>
+      <div id="giFrontBox"></div>
+    </div>
+  </div>
+
+  <div id="view-goods-in-discrepancies" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceList()">Invoices</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceStages()">Stages</button><span class="sep">/</span>
+      <span class="current">Discrepancies</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2 id="giDiscTitle">Discrepancies</h2>
+      <p>Choose a solution for each line. Mail is sent from info@hallans.co.uk. Finished stays here until every line has a solution.</p>
+    </div>
+    <div class="actionbar">
+      <span></span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn-ghost" onclick="giDiscMail()">Inform through mail</button>
+        <button class="btn-ghost" onclick="giDiscWhatsApp()">Inform through WhatsApp</button>
+        <button class="btn-amber" onclick="finishGoodsInDiscrepancies()">Finished</button>
+      </div>
+    </div>
+    <div class="lbl-panel" style="max-width:860px;margin-bottom:16px;">
+      <div class="lbl-row">
+        <div class="lbl-f">
+          <label for="giDiscEmail">Supplier email</label>
+          <input type="email" id="giDiscEmail" autocomplete="off">
+        </div>
+        <div class="lbl-f">
+          <label for="giDiscPhone">Supplier WhatsApp number</label>
+          <input type="text" id="giDiscPhone" autocomplete="off">
+        </div>
+      </div>
+    </div>
+    <div id="giDiscBox"><div class="loading">Loading…</div></div>
   </div>
 
   <!-- LABEL PRINTER: SAVED LABELS -->
@@ -6246,7 +6317,8 @@ async function loadGoodsInInvoiceList(){
       const name = document.createElement('strong');
       name.textContent = session.supplier_name || 'Supplier';
       const meta = document.createElement('span');
-      meta.textContent = count + (count === 1 ? ' item' : ' items') + ' · ' + giFormatOrdered(session.completed_on);
+      const done = ['invoicing_done', 'price_done', 'qty_done', 'front_done', 'discrepancy_done'].every(key => session[key] === 'Y');
+      meta.textContent = count + (count === 1 ? ' item' : ' items') + ' · ' + giFormatOrdered(session.completed_on) + (done ? ' · Done' : '');
       btn.appendChild(name);
       btn.appendChild(meta);
       btn.addEventListener('click', () => openGoodsInInvoiceStages(id));
@@ -6296,9 +6368,13 @@ function giInvoicePaintStages(){
   const invoicing = document.getElementById('giInvoicingCard');
   const price = document.getElementById('giPriceCard');
   const qty = document.getElementById('giQtyCard');
+  const front = document.getElementById('giFrontCard');
+  const disc = document.getElementById('giDiscCard');
   if(invoicing) invoicing.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.invoicing_done === 'Y');
   if(price) price.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.price_done === 'Y');
   if(qty) qty.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.qty_done === 'Y');
+  if(front) front.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.front_done === 'Y');
+  if(disc) disc.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.discrepancy_done === 'Y');
 }
 async function openGoodsInInvoiceStages(sessionId){
   const id = Number(sessionId || (giInvoiceSession && giInvoiceSession.session_id));
@@ -6683,6 +6759,274 @@ async function finishGoodsInQuantity(){
     openGoodsInInvoiceStages(giInvoiceSession.session_id);
   }catch(e){
     if(!e.silent) toast(e.message || 'Could not finish quantity update');
+  }
+}
+
+const GI_DISC_SOLUTIONS = ['refunded', 'returned', 'reduced', 'refunded and binned'];
+const GI_DISC_KINDS = [
+  ['damage', 'Damages'],
+  ['extra', 'Extras'],
+  ['missing', 'Missing items']
+];
+let giFrontLines = [];
+let giDiscLines = [];
+function giFrontToday(){
+  const d = new Date();
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+function giDiscPayload(lines){
+  return lines.map(line => ({
+    kind: line.kind,
+    note: line.note,
+    solution: line.solution || ''
+  }));
+}
+async function giFrontSaveLines(){
+  await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies', {
+    lines: giDiscPayload(giFrontLines)
+  });
+}
+function renderGoodsInFrontSheet(){
+  const box = document.getElementById('giFrontBox');
+  const title = document.getElementById('giFrontTitle');
+  if(title) title.textContent = (giInvoiceSession && giInvoiceSession.supplier_name) || 'Front sheet';
+  if(!box) return;
+  box.innerHTML = '';
+  GI_DISC_KINDS.forEach(([kind, label]) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'lbl-f';
+    wrap.style.marginBottom = '14px';
+    const heading = document.createElement('label');
+    heading.textContent = label;
+    wrap.appendChild(heading);
+    const list = document.createElement('div');
+    giFrontLines.filter(line => line.kind === kind).forEach(line => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;justify-content:space-between;gap:8px;padding:4px 0;';
+      const name = document.createElement('span');
+      name.textContent = line.note;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn-ghost';
+      remove.textContent = 'Remove';
+      remove.addEventListener('click', () => {
+        giFrontLines = giFrontLines.filter(item => item !== line);
+        renderGoodsInFrontSheet();
+      });
+      row.appendChild(name);
+      row.appendChild(remove);
+      list.appendChild(row);
+    });
+    wrap.appendChild(list);
+    const tools = document.createElement('div');
+    tools.className = 'scanmanual';
+    tools.style.marginTop = '8px';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = 'Type a note or barcode';
+    input.autocomplete = 'off';
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'btn-ghost';
+    add.textContent = 'Add';
+    const scan = document.createElement('button');
+    scan.type = 'button';
+    scan.className = 'btn-ghost';
+    scan.textContent = 'Barcode';
+    const addNote = () => {
+      const note = input.value.trim();
+      if(!note) return;
+      giFrontLines.push({ kind, note, solution: '' });
+      input.value = '';
+      renderGoodsInFrontSheet();
+    };
+    add.addEventListener('click', addNote);
+    input.addEventListener('keydown', event => {
+      if(event.key === 'Enter'){ event.preventDefault(); addNote(); }
+    });
+    scan.addEventListener('click', async () => {
+      const code = input.value.trim();
+      if(!code){ toast('Enter a barcode'); return; }
+      try{
+        const data = await apiGet('goodsin/barcode/' + encodeURIComponent(code));
+        if(!data.item){ toast('No stock item found for barcode ' + code); return; }
+        giFrontLines.push({ kind, note: data.item.name, solution: '' });
+        input.value = '';
+        renderGoodsInFrontSheet();
+      }catch(e){
+        if(!e.silent) toast(e.message || 'Could not look up that barcode');
+      }
+    });
+    tools.appendChild(input);
+    tools.appendChild(add);
+    tools.appendChild(scan);
+    wrap.appendChild(tools);
+    box.appendChild(wrap);
+  });
+}
+async function openGoodsInFrontSheet(){
+  if(!giInvoiceSession){ openGoodsInInvoiceList(); return; }
+  showView('view-goods-in-front-sheet');
+  const supplier = document.getElementById('giFrontSupplier');
+  const date = document.getElementById('giFrontDate');
+  try{
+    const data = await apiGet('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies');
+    if(supplier) supplier.value = data.supplier_name || giInvoiceSession.supplier_name || '';
+    if(date) date.value = data.sheet_date || giInvoiceSession.completed_on || giFrontToday();
+    giFrontLines = (data.lines || []).map(line => ({ kind: line.kind, note: line.note, solution: line.solution || '' }));
+    renderGoodsInFrontSheet();
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not open the front sheet');
+  }
+}
+async function printGoodsInFrontSheet(){
+  if(!giInvoiceSession) return;
+  const supplier = (document.getElementById('giFrontSupplier').value || '').trim();
+  const sheetDate = document.getElementById('giFrontDate').value;
+  if(!supplier){ toast('Enter the supplier name'); return; }
+  if(!sheetDate){ toast('Choose a date'); return; }
+  const btn = document.getElementById('giFrontPrintBtn');
+  btn.disabled = true;
+  try{
+    const data = await apiPost('goodsin/sessions/' + giInvoiceSession.session_id + '/front-sheet/print', {
+      supplier_name: supplier,
+      sheet_date: sheetDate,
+      lines: giDiscPayload(giFrontLines)
+    });
+    const sheet = data.sheet || {};
+    await openFrontSheetPdf('goodsin/sessions/' + giInvoiceSession.session_id + '/front-sheet/print', (sheet.barcode || 'front-sheet') + '.pdf');
+    toast((sheet.barcode || 'Front sheet') + ' is ready to print.');
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not print the front sheet');
+  }finally{
+    btn.disabled = false;
+  }
+}
+async function finishGoodsInFrontSheet(){
+  if(!giInvoiceSession) return;
+  try{
+    await giFrontSaveLines();
+    await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'front' });
+    giInvoiceSession.front_done = 'Y';
+    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not finish the front sheet');
+  }
+}
+function giDiscSolutionSelect(line){
+  const select = document.createElement('select');
+  const blank = document.createElement('option');
+  blank.value = '';
+  blank.textContent = 'Solution';
+  select.appendChild(blank);
+  GI_DISC_SOLUTIONS.forEach(solution => {
+    const option = document.createElement('option');
+    option.value = solution;
+    option.textContent = solution.charAt(0).toUpperCase() + solution.slice(1);
+    select.appendChild(option);
+  });
+  select.value = line.solution || '';
+  select.addEventListener('change', () => {
+    line.solution = select.value;
+    apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies', {
+      lines: giDiscPayload(giDiscLines)
+    }).catch(e => { if(!e.silent) toast(e.message || 'Could not save that solution'); });
+  });
+  return select;
+}
+function renderGoodsInDiscrepancies(){
+  const box = document.getElementById('giDiscBox');
+  const title = document.getElementById('giDiscTitle');
+  if(title) title.textContent = (giInvoiceSession && giInvoiceSession.supplier_name) || 'Discrepancies';
+  if(!box) return;
+  if(!giDiscLines.length){
+    box.innerHTML = '<div class="empty-hint">No discrepancies on this front sheet.</div>';
+    return;
+  }
+  const wrap = document.createElement('div');
+  wrap.className = 'gi-table-wrap';
+  const table = document.createElement('table');
+  table.className = 'gi-table';
+  table.innerHTML = '<thead><tr><th>Discrepancy</th><th>Type</th><th>Solution</th></tr></thead>';
+  const tbody = document.createElement('tbody');
+  const labels = { damage: 'Damages', extra: 'Extras', missing: 'Missing items' };
+  giDiscLines.forEach(line => {
+    const tr = document.createElement('tr');
+    const name = document.createElement('td');
+    name.textContent = line.note || '—';
+    const type = document.createElement('td');
+    type.textContent = labels[line.kind] || line.kind;
+    const solution = document.createElement('td');
+    solution.appendChild(giDiscSolutionSelect(line));
+    tr.appendChild(name);
+    tr.appendChild(type);
+    tr.appendChild(solution);
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  box.innerHTML = '';
+  box.appendChild(wrap);
+}
+async function openGoodsInDiscrepancies(){
+  if(!giInvoiceSession){ openGoodsInInvoiceList(); return; }
+  showView('view-goods-in-discrepancies');
+  const box = document.getElementById('giDiscBox');
+  if(box) box.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const data = await apiGet('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies');
+    const email = document.getElementById('giDiscEmail');
+    const phone = document.getElementById('giDiscPhone');
+    if(email) email.value = data.email || '';
+    if(phone) phone.value = data.phone || '';
+    giDiscLines = (data.lines || []).map(line => ({
+      kind: line.kind,
+      note: line.note,
+      solution: line.solution || ''
+    }));
+    renderGoodsInDiscrepancies();
+  }catch(e){
+    if(box && !e.silent) box.innerHTML = '<div class="empty-hint">' + escapeHtml(e.message || 'Could not load discrepancies.') + '</div>';
+  }
+}
+async function giDiscMail(){
+  if(!giInvoiceSession) return;
+  const email = (document.getElementById('giDiscEmail').value || '').trim();
+  if(!email){ toast('Enter the supplier email'); return; }
+  try{
+    await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies', { lines: giDiscPayload(giDiscLines) });
+    await apiPost('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies/mail', { email });
+    toast('Mail sent from info@hallans.co.uk');
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not send the mail');
+  }
+}
+async function giDiscWhatsApp(){
+  if(!giInvoiceSession) return;
+  const phone = (document.getElementById('giDiscPhone').value || '').trim();
+  if(!phone){ toast('Enter the supplier WhatsApp number'); return; }
+  try{
+    await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies', { lines: giDiscPayload(giDiscLines) });
+    await apiPost('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies/whatsapp', { phone });
+    toast('WhatsApp message sent');
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not send the WhatsApp message');
+  }
+}
+async function finishGoodsInDiscrepancies(){
+  if(!giInvoiceSession) return;
+  if(giDiscLines.some(line => !line.solution)){
+    alert('Choose a solution for each discrepancy.');
+    return;
+  }
+  try{
+    await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies', { lines: giDiscPayload(giDiscLines) });
+    await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'discrepancy' });
+    giInvoiceSession.discrepancy_done = 'Y';
+    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not finish discrepancies');
   }
 }
 
