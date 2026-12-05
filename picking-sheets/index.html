@@ -7526,6 +7526,7 @@ let giPlacedRange = '1w';
 let giPlacedExpected = '';
 let giPlacedScanning = '';
 let giOrdersLoad = 0;
+let giLastSupplier = '';
 
 function openGoodsInOrdersPlaced(){
   showView('view-goods-in-orders');
@@ -7589,7 +7590,9 @@ async function openGoodsInNewOrder(){
   document.getElementById('giNewErr').textContent = '';
   panel.style.display = 'flex';
   await loadGoodsInSupplierOptions();
-  document.getElementById('giNewSupplier').focus();
+  const sel = document.getElementById('giNewSupplier');
+  if(sel && giLastSupplier && [...sel.options].some(opt => opt.value === giLastSupplier)) sel.value = giLastSupplier;
+  sel.focus();
 }
 function closeGoodsInNewOrder(){
   document.getElementById('giNewOrder').style.display = 'none';
@@ -7606,11 +7609,23 @@ async function saveGoodsInNewOrder(){
   if(!person){ err.textContent = 'Enter the person.'; return; }
   try{
     await apiPost('goodsin/placed-orders', { supplier_name: supplier, ordered_on: orderedOn, ordered_by: person });
+    giLastSupplier = supplier;
     closeGoodsInNewOrder();
     toast('Order saved');
     loadGoodsInOrdersPlaced();
   }catch(e){
     if(!e.silent) err.textContent = e.message || 'Could not save the order.';
+  }
+}
+async function removeGoodsInPlacedOrder(id, name){
+  const label = name || 'this order';
+  if(!confirm('Remove the order for ' + label + '?')) return;
+  try{
+    await apiDelete('goodsin/placed-orders/' + encodeURIComponent(id));
+    toast('Order removed');
+    loadGoodsInOrdersPlaced();
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not remove that order');
   }
 }
 function giFormatOrdered(value){
@@ -7633,6 +7648,7 @@ async function loadGoodsInOrdersPlaced(){
     const data = await apiGet('goodsin/placed-orders?' + params.toString());
     if(load !== giOrdersLoad) return;
     const orders = (data && data.orders) || [];
+    if(orders[0] && orders[0].supplier_name) giLastSupplier = String(orders[0].supplier_name).trim();
     if(!orders.length){
       box.innerHTML = '<div class="empty-hint">No orders in this range.</div>';
       return;
@@ -7641,7 +7657,7 @@ async function loadGoodsInOrdersPlaced(){
     wrap.className = 'gi-table-wrap';
     const table = document.createElement('table');
     table.className = 'gi-table';
-    table.innerHTML = '<thead><tr><th>Supplier</th><th>Ordered</th><th>Person</th><th>Expected on</th><th>Start scanning</th></tr></thead>';
+    table.innerHTML = '<thead><tr><th>Supplier</th><th>Ordered</th><th>Person</th><th>Expected on</th><th>Start scanning</th><th></th></tr></thead>';
     const tbody = document.createElement('tbody');
     orders.forEach(row => {
       const id = Number(row.order_id);
@@ -7654,9 +7670,17 @@ async function loadGoodsInOrdersPlaced(){
         '<td>' + escapeHtml(giFormatOrdered(row.ordered_at)) + '</td>' +
         '<td>' + escapeHtml(row.ordered_by || '—') + '</td>' +
         '<td><input type="date" class="gi-expected" aria-label="Expected on" value="' + expected + '"></td>' +
-        '<td><label class="gi-yes"><input type="checkbox" class="gi-scan"' + (scanning ? ' checked' : '') + '><span>Yes</span></label></td>';
+        '<td><label class="gi-yes"><input type="checkbox" class="gi-scan"' + (scanning ? ' checked' : '') + '><span>Yes</span></label></td>' +
+        '<td></td>';
       tr.querySelector('.gi-expected').addEventListener('change', (e) => saveGoodsInExpected(id, e.target.value, e.target));
       tr.querySelector('.gi-scan').addEventListener('change', (e) => saveGoodsInScanning(id, e.target.checked, e.target));
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn-ghost';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', 'Remove ' + (row.supplier_name || 'order'));
+      remove.addEventListener('click', () => removeGoodsInPlacedOrder(id, row.supplier_name || ''));
+      tr.lastElementChild.appendChild(remove);
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
