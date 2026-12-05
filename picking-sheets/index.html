@@ -23939,6 +23939,7 @@ function renderFrontSheetUploadResult(data){
   const lines = [];
   (data.saved || []).forEach(row => {
     lines.push('Saved ' + row.barcode + ' · ' + (row.supplier_name || '') + ' · ' + frontSheetUkDate(row.sheet_date) + ' · ' + row.pages + ' page' + (row.pages === 1 ? '' : 's'));
+    if(row.copy_error) lines.push(row.barcode + ' was saved, but this PC could not put the file in Hallan supplier invoices.');
   });
   (data.duplicates || []).forEach(row => {
     lines.push((row.barcode || 'A barcode') + ' was already saved and was left as it is.');
@@ -23957,6 +23958,22 @@ function renderFrontSheetUploadResult(data){
   }
   box.innerHTML = '<div class="lbl-panel">' + lines.map(line => '<p style="margin:0 0 8px;">' + escapeHtml(line) + '</p>').join('') + '</div>';
 }
+async function copySavedFrontSheetToFolder(row){
+  if(!row || row.stored !== 'database' || !row.file_rel || !row.sheet_id) return true;
+  try{
+    const res = await fetch(API_BASE + 'invoices/front-sheets/' + frontSheetIdNum(row.sheet_id) + '/file', { headers: apiAuthHeaders() });
+    if(!res.ok) return false;
+    const blob = await res.blob();
+    const local = await fetch('http://127.0.0.1:3921/invoices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/pdf', 'X-Invoice-Rel': row.file_rel },
+      body: blob
+    });
+    return local.ok;
+  }catch(_){
+    return false;
+  }
+}
 async function uploadFrontSheetInvoices(){
   const input = document.getElementById('frontSheetFiles');
   const result = document.getElementById('frontSheetUploadResult');
@@ -23973,7 +23990,11 @@ async function uploadFrontSheetInvoices(){
       body
     });
     if(!res.ok) await apiThrow(res, 'POST', 'invoices/front-sheets/upload');
-    renderFrontSheetUploadResult(await res.json());
+    const data = await res.json();
+    for(const row of data.saved || []){
+      if(row.stored === 'database') row.copy_error = !(await copySavedFrontSheetToFolder(row));
+    }
+    renderFrontSheetUploadResult(data);
     input.value = '';
   }catch(e){
     result.innerHTML = '';
