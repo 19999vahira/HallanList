@@ -7115,7 +7115,7 @@ async function finishGoodsInQuantity(){
   }
 }
 
-const GI_DISC_SOLUTIONS = ['refunded', 'returned', 'reduced', 'refunded and binned'];
+const GI_DISC_SOLUTIONS = ['refunded', 'returned', 'reduced', 'refunded and binned', 'partial credit'];
 const GI_DISC_KINDS = [
   ['damage', 'Damages'],
   ['extra', 'Extras'],
@@ -7133,7 +7133,8 @@ function giDiscPayload(lines){
     kind: line.kind,
     note: line.note,
     solution: line.solution || '',
-    price: line.price == null || line.price === '' ? '' : line.price
+    price: line.price == null || line.price === '' ? '' : line.price,
+    quantity: line.quantity == null || line.quantity === '' ? '' : line.quantity
   }));
 }
 function giFrontPriceValue(value){
@@ -7141,11 +7142,28 @@ function giFrontPriceValue(value){
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? String(Math.round(n * 100) / 100) : '';
 }
+function giFrontQtyValue(value){
+  if(value == null || value === '') return '';
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? String(Math.round(n * 1000) / 1000) : '';
+}
+function giFrontTotal(line){
+  const qty = Number(line.quantity);
+  const price = Number(line.price);
+  if(!Number.isFinite(qty) || !Number.isFinite(price)) return '';
+  return (Math.round(qty * price * 100) / 100).toFixed(2);
+}
+function giFrontLineSummary(line){
+  const total = giFrontTotal(line);
+  if(!line.note) return '—';
+  if(!total) return line.note;
+  return line.note + ' — ' + giFrontQtyValue(line.quantity) + ' × £' + Number(line.price).toFixed(2) + ' = £' + total;
+}
 const giFrontSearchTimers = {};
 function giFrontAddItem(kind, name, price){
   const note = String(name || '').trim();
   if(!note) return;
-  giFrontLines.push({ kind, note, solution: '', price: giFrontPriceValue(price) });
+  giFrontLines.push({ kind, note, solution: '', quantity: '1', price: giFrontPriceValue(price) });
   renderGoodsInFrontSheet();
 }
 async function giFrontSaveLines(){
@@ -7168,20 +7186,48 @@ function renderGoodsInFrontSheet(){
     heading.textContent = label;
     wrap.appendChild(heading);
     const list = document.createElement('div');
-    giFrontLines.filter(line => line.kind === kind).forEach(line => {
+    const kindLines = giFrontLines.filter(line => line.kind === kind);
+    if(kindLines.length){
+      const head = document.createElement('div');
+      head.style.cssText = 'display:grid;grid-template-columns:1fr 72px 96px 84px auto;gap:8px;align-items:center;font-size:12px;color:var(--text-dim);padding-top:4px;';
+      ['', 'Qty', 'Price', 'Total', ''].forEach(text => {
+        const cell = document.createElement('span');
+        cell.textContent = text;
+        head.appendChild(cell);
+      });
+      list.appendChild(head);
+    }
+    kindLines.forEach(line => {
       const row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 0;';
+      row.style.cssText = 'display:grid;grid-template-columns:1fr 72px 96px 84px auto;gap:8px;align-items:center;padding:4px 0;';
       const name = document.createElement('span');
-      name.style.flex = '1';
       name.textContent = line.note;
+      const qty = document.createElement('input');
+      qty.type = 'number';
+      qty.min = '0';
+      qty.step = '1';
+      qty.placeholder = 'Qty';
+      qty.setAttribute('aria-label', 'Quantity');
+      qty.value = line.quantity == null || line.quantity === '' ? '1' : giFrontQtyValue(line.quantity);
+      qty.style.cssText = 'width:72px;margin:0;';
       const price = document.createElement('input');
       price.type = 'number';
       price.min = '0';
       price.step = '0.01';
       price.placeholder = 'Price';
+      price.setAttribute('aria-label', 'Price');
       price.value = giFrontPriceValue(line.price);
       price.style.cssText = 'width:96px;margin:0;';
-      price.addEventListener('input', () => { line.price = price.value; });
+      const total = document.createElement('span');
+      total.setAttribute('aria-label', 'Total');
+      total.style.cssText = 'text-align:right;font-variant-numeric:tabular-nums;';
+      const paintTotal = () => {
+        const text = giFrontTotal(line);
+        total.textContent = text ? '£' + text : '';
+      };
+      qty.addEventListener('input', () => { line.quantity = qty.value; paintTotal(); });
+      price.addEventListener('input', () => { line.price = price.value; paintTotal(); });
+      paintTotal();
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'btn-ghost';
@@ -7191,7 +7237,9 @@ function renderGoodsInFrontSheet(){
         renderGoodsInFrontSheet();
       });
       row.appendChild(name);
+      row.appendChild(qty);
       row.appendChild(price);
+      row.appendChild(total);
       row.appendChild(remove);
       list.appendChild(row);
     });
@@ -7293,6 +7341,7 @@ async function openGoodsInFrontSheet(){
       kind: line.kind,
       note: line.note,
       solution: line.solution || '',
+      quantity: line.quantity == null || line.quantity === '' ? '1' : giFrontQtyValue(line.quantity),
       price: giFrontPriceValue(line.price)
     }));
     renderGoodsInFrontSheet();
@@ -7374,7 +7423,7 @@ function renderGoodsInDiscrepancies(){
   giDiscLines.forEach(line => {
     const tr = document.createElement('tr');
     const name = document.createElement('td');
-    name.textContent = line.note ? (line.note + (giFrontPriceValue(line.price) ? ' — £' + Number(line.price).toFixed(2) : '')) : '—';
+    name.textContent = giFrontLineSummary(line);
     const type = document.createElement('td');
     type.textContent = labels[line.kind] || line.kind;
     const solution = document.createElement('td');
@@ -7404,6 +7453,7 @@ async function openGoodsInDiscrepancies(){
       kind: line.kind,
       note: line.note,
       solution: line.solution || '',
+      quantity: line.quantity == null || line.quantity === '' ? '1' : giFrontQtyValue(line.quantity),
       price: giFrontPriceValue(line.price)
     }));
     renderGoodsInDiscrepancies();
