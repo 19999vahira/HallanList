@@ -506,6 +506,13 @@
     font-size:14px;background:#fff;color:var(--text);font-family:inherit;}
   .lbl-f textarea{resize:vertical;min-height:54px;}
   .lbl-f input:focus,.lbl-f select:focus,.lbl-f textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;}
+  #frontSheetDate,#frontSheetFiles{
+    width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;
+    font-size:14px;background:#fff;color:var(--text);font-family:inherit;
+  }
+  #frontSheetSavedDate{
+    padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:14px;background:#fff;color:var(--text);
+  }
   .lbl-f.chk label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text);margin:0;padding-top:20px;cursor:pointer;}
   .lbl-card{background:#fff;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px;cursor:pointer;}
   .lbl-card.sel{border-left-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}
@@ -1344,7 +1351,7 @@
     <nav class="topnav">
       <a class="navbtn" href="../" style="text-decoration:none;display:inline-flex;align-items:center;">← Hallan Portal</a>
       <button class="navbtn" onclick="goHome()">Home</button>
-      <button class="navbtn" onclick="showFinal()">Final List</button>
+      <button class="navbtn" id="frontSheetNavBtn" onclick="openFrontSheet()" style="display:none;">Front Sheet</button>
       <span class="mono" id="portalWhoAmI" style="font-size:12px;color:var(--text-dim);margin-left:8px;"></span>
       <button class="navbtn" onclick="portalSignOut()">Sign out</button>
     </nav>
@@ -2191,6 +2198,155 @@
       </div>
     </div>
     <div id="finalContent"></div>
+  </div>
+
+  <!-- FRONT SHEET -->
+  <div id="view-front-sheet" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span><span class="current">Front Sheet</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods in</div>
+      <h2>Front sheet</h2>
+      <p>Print a goods-in checklist, then file the scanned invoices that belong to it.</p>
+    </div>
+    <div class="catgrid">
+      <div class="bincard" onclick="openFrontSheetPrint()">
+        <h4>Print front sheet</h4>
+        <div class="count">Supplier, date, damages, extras, and missing items</div>
+      </div>
+      <div class="bincard" onclick="openFrontSheetScans()">
+        <h4>Scanned invoices</h4>
+        <div class="count">Add invoices, pending scans, and saved invoices</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-front-sheet-print" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openFrontSheet()">Front Sheet</button><span class="sep">/</span>
+      <span class="current">Print front sheet</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods in</div>
+      <h2>Print front sheet</h2>
+      <p>The checklist prints with these details filled in, and a barcode in the top right.</p>
+    </div>
+    <div class="lbl-panel" style="max-width:760px;">
+      <div class="lbl-f" style="margin-bottom:10px;">
+        <label for="frontSheetSupplierFind">Supplier name</label>
+        <input type="text" id="frontSheetSupplierFind" placeholder="Type to find a supplier…" oninput="filterFrontSheetSuppliers()" autocomplete="off">
+      </div>
+      <div class="lbl-f" style="margin-bottom:10px;">
+        <label for="frontSheetSupplier">Choose supplier</label>
+        <select id="frontSheetSupplier"></select>
+      </div>
+      <div class="lbl-f" style="margin-bottom:10px;max-width:220px;">
+        <label for="frontSheetDate">Date</label>
+        <input type="date" id="frontSheetDate">
+      </div>
+      <div class="lbl-row">
+        <div class="lbl-f">
+          <label for="frontSheetDamages">Damages</label>
+          <textarea id="frontSheetDamages" rows="4" maxlength="2000"></textarea>
+        </div>
+        <div class="lbl-f">
+          <label for="frontSheetExtras">Extras</label>
+          <textarea id="frontSheetExtras" rows="4" maxlength="2000"></textarea>
+        </div>
+        <div class="lbl-f">
+          <label for="frontSheetMissing">Missing items</label>
+          <textarea id="frontSheetMissing" rows="4" maxlength="2000"></textarea>
+        </div>
+      </div>
+      <button class="btn-amber" id="frontSheetPrintBtn" onclick="printFrontSheet()">Print</button>
+      <p id="frontSheetPrintStatus" style="color:var(--text-dim);font-size:13px;margin:12px 0 0;"></p>
+    </div>
+  </div>
+
+  <div id="view-front-sheet-scans" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openFrontSheet()">Front Sheet</button><span class="sep">/</span>
+      <span class="current">Scanned invoices</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods in</div>
+      <h2>Scanned invoices</h2>
+      <p>Split a scanned stack on the front-sheet barcode and keep each delivery.</p>
+    </div>
+    <div class="catgrid">
+      <div class="bincard" onclick="openFrontSheetAdd()">
+        <h4>Add invoices</h4>
+        <div class="count">Upload PDFs. Each front-sheet barcode starts a delivery.</div>
+      </div>
+      <div class="bincard" onclick="openFrontSheetPending()">
+        <h4>Pending scans</h4>
+        <div class="count">Printed barcodes that have not been saved yet</div>
+      </div>
+      <div class="bincard" onclick="openFrontSheetSaved()">
+        <h4>Saved invoices</h4>
+        <div class="count">Search by supplier or pick a date</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-front-sheet-add" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openFrontSheet()">Front Sheet</button><span class="sep">/</span>
+      <button onclick="openFrontSheetScans()">Scanned invoices</button><span class="sep">/</span>
+      <span class="current">Add invoices</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods in</div>
+      <h2>Add invoices</h2>
+      <p>Upload one scan or several. Pages before the first front-sheet barcode are reported and not saved.</p>
+    </div>
+    <div class="lbl-panel" style="max-width:640px;">
+      <div class="lbl-f">
+        <label for="frontSheetFiles">PDF files</label>
+        <input type="file" id="frontSheetFiles" accept="application/pdf,.pdf" multiple>
+      </div>
+      <button class="btn-amber" id="frontSheetUploadBtn" style="margin-top:14px;" onclick="uploadFrontSheetInvoices()">Save invoices</button>
+    </div>
+    <div id="frontSheetUploadResult" style="margin-top:16px;"></div>
+  </div>
+
+  <div id="view-front-sheet-pending" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openFrontSheet()">Front Sheet</button><span class="sep">/</span>
+      <button onclick="openFrontSheetScans()">Scanned invoices</button><span class="sep">/</span>
+      <span class="current">Pending scans</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods in</div>
+      <h2>Pending scans</h2>
+      <p>Supplier, date, and barcode for each front sheet that has no saved invoice yet.</p>
+    </div>
+    <div id="frontSheetPendingList"></div>
+  </div>
+
+  <div id="view-front-sheet-saved" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openFrontSheet()">Front Sheet</button><span class="sep">/</span>
+      <button onclick="openFrontSheetScans()">Scanned invoices</button><span class="sep">/</span>
+      <span class="current">Saved invoices</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods in</div>
+      <h2>Saved invoices</h2>
+      <p>A date lists every supplier saved that day. A supplier name lists that supplier’s invoices.</p>
+    </div>
+    <div class="actionbar">
+      <input type="text" id="frontSheetSavedSearch" class="historysearch" style="max-width:320px;" placeholder="Search supplier name…" oninput="scheduleFrontSheetSaved()" autocomplete="off">
+      <input type="date" id="frontSheetSavedDate" onchange="loadFrontSheetSaved()">
+    </div>
+    <div id="frontSheetSavedList"></div>
+    <embed id="frontSheetSavedPdf" type="application/pdf" style="width:100%;height:70vh;display:none;margin-top:16px;border:1px solid var(--line);border-radius:8px;" title="Saved invoice">
   </div>
 
   <!-- LOCATION: ZONES -->
@@ -5383,6 +5539,7 @@ function renderHomeTiles(){
   document.querySelectorAll('#view-home .tile[data-admin-only]').forEach(el => {
     el.style.display = portalSession.role === 'admin' ? '' : 'none';
   });
+  const frontSheetNavBtn = document.getElementById('frontSheetNavBtn'); if (frontSheetNavBtn) frontSheetNavBtn.style.display = portalCan('invoices') ? '' : 'none';
 }
 
 /* ============ ADMIN: MANAGE USERS ============ */
@@ -23573,6 +23730,256 @@ async function confirmEmptyList(){
   }catch(e){
     toast('Could not empty the list');
     console.error(e);
+  }
+}
+
+/* ============ FRONT SHEET ============ */
+let frontSheetSuppliers = [];
+let frontSheetSavedTimer = null;
+let frontSheetPreviewUrl = '';
+
+function openFrontSheet(){
+  if(!portalCan('invoices')){ toast('You do not have access to this section.'); return; }
+  showView('view-front-sheet');
+}
+function openFrontSheetPrint(){
+  showView('view-front-sheet-print');
+  const date = document.getElementById('frontSheetDate');
+  if(date && !date.value) date.value = frontSheetToday();
+  loadFrontSheetSuppliers();
+}
+function openFrontSheetScans(){ showView('view-front-sheet-scans'); }
+function openFrontSheetAdd(){
+  showView('view-front-sheet-add');
+  const result = document.getElementById('frontSheetUploadResult');
+  if(result) result.innerHTML = '';
+}
+function openFrontSheetPending(){
+  showView('view-front-sheet-pending');
+  loadFrontSheetPending();
+}
+function openFrontSheetSaved(){
+  showView('view-front-sheet-saved');
+  const list = document.getElementById('frontSheetSavedList');
+  const q = (document.getElementById('frontSheetSavedSearch').value || '').trim();
+  const date = document.getElementById('frontSheetSavedDate').value;
+  if(!q && !date){
+    list.innerHTML = '<div class="empty-hint">Search for a supplier or choose a date.</div>';
+    return;
+  }
+  loadFrontSheetSaved();
+}
+function frontSheetToday(){
+  const d = new Date();
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+function frontSheetUkDate(iso){
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? (m[3] + '/' + m[2] + '/' + m[1]) : '';
+}
+function frontSheetIdNum(id){
+  const n = Number(id);
+  return Number.isInteger(n) && n > 0 ? String(n) : '0';
+}
+async function loadFrontSheetSuppliers(){
+  const sel = document.getElementById('frontSheetSupplier');
+  if(frontSheetSuppliers.length){ filterFrontSheetSuppliers(); return; }
+  sel.innerHTML = '<option value="">Loading suppliers…</option>';
+  try{
+    const data = await apiGet('invoices/front-sheets/suppliers');
+    frontSheetSuppliers = data.items || [];
+    filterFrontSheetSuppliers();
+  }catch(e){
+    sel.innerHTML = '<option value="">Could not load suppliers</option>';
+    if(!e.silent) toast(e.message || 'Could not load suppliers');
+  }
+}
+function filterFrontSheetSuppliers(){
+  const sel = document.getElementById('frontSheetSupplier');
+  if(!sel) return;
+  const q = (document.getElementById('frontSheetSupplierFind').value || '').trim().toLowerCase();
+  const current = sel.value;
+  const items = frontSheetSuppliers.filter(s => !q || String(s.name || '').toLowerCase().includes(q));
+  sel.innerHTML = '<option value="">Choose a supplier</option>' + items.map(s =>
+    '<option value="' + frontSheetIdNum(s.suppid) + '">' + escapeHtml(s.name) + '</option>'
+  ).join('');
+  if(current && items.some(s => String(s.suppid) === current)) sel.value = current;
+}
+async function openFrontSheetPdf(path, filename){
+  const res = await fetch(API_BASE + path, { headers: apiAuthHeaders() });
+  if(!res.ok) await apiThrow(res, 'GET', path);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url);
+  if(!win){
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('The front sheet was downloaded. Open it to print.');
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+  return true;
+}
+async function printFrontSheet(){
+  const suppid = document.getElementById('frontSheetSupplier').value;
+  const sheetDate = document.getElementById('frontSheetDate').value;
+  const status = document.getElementById('frontSheetPrintStatus');
+  if(!suppid){ toast('Choose a supplier'); return; }
+  if(!sheetDate){ toast('Choose a date'); return; }
+  const btn = document.getElementById('frontSheetPrintBtn');
+  btn.disabled = true;
+  status.textContent = 'Preparing the front sheet…';
+  try{
+    const data = await apiPost('invoices/front-sheets', {
+      suppid: Number(suppid),
+      sheet_date: sheetDate,
+      damages: document.getElementById('frontSheetDamages').value,
+      extras: document.getElementById('frontSheetExtras').value,
+      missing_items: document.getElementById('frontSheetMissing').value
+    });
+    const sheet = data.sheet || {};
+    await openFrontSheetPdf('invoices/front-sheets/' + frontSheetIdNum(sheet.sheet_id) + '/print', (sheet.barcode || 'front-sheet') + '.pdf');
+    status.textContent = (sheet.barcode || 'Front sheet') + ' is ready to print. It will stay under Pending scans until the invoice is saved.';
+  }catch(e){
+    status.textContent = '';
+    if(!e.silent) toast(e.message || 'Could not print the front sheet');
+  }finally{
+    btn.disabled = false;
+  }
+}
+async function reprintFrontSheet(id){
+  try{
+    await openFrontSheetPdf('invoices/front-sheets/' + frontSheetIdNum(id) + '/print', 'front-sheet.pdf');
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not reprint that front sheet');
+  }
+}
+function frontSheetTable(rows, mode){
+  if(!rows.length){
+    return '<div class="empty-hint">' + (mode === 'pending'
+      ? 'No pending front sheets.'
+      : 'No saved invoices match that search.') + '</div>';
+  }
+  const head = mode === 'pending'
+    ? '<th>Supplier</th><th>Date</th><th>Barcode</th><th></th>'
+    : '<th>Supplier</th><th>Date</th><th>Barcode</th><th></th>';
+  const body = rows.map(row => {
+    const id = frontSheetIdNum(row.sheet_id);
+    const actions = mode === 'pending'
+      ? '<button class="btn-ghost" onclick="reprintFrontSheet(' + id + ')">Reprint</button> <button class="btn-danger-ghost" onclick="removePendingFrontSheet(' + id + ')">Remove</button>'
+      : '<button class="btn-ghost" onclick="viewSavedFrontSheet(' + id + ')">Open</button>';
+    return '<tr><td>' + escapeHtml(row.supplier_name) + '</td><td>' + escapeHtml(frontSheetUkDate(row.sheet_date)) + '</td><td class="mono">' + escapeHtml(row.barcode) + '</td><td>' + actions + '</td></tr>';
+  }).join('');
+  return '<table class="finaltable"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>';
+}
+async function loadFrontSheetPending(){
+  const list = document.getElementById('frontSheetPendingList');
+  list.innerHTML = '<div class="loading">Loading pending scans…</div>';
+  try{
+    const data = await apiGet('invoices/front-sheets?status=pending');
+    list.innerHTML = frontSheetTable(data.sheets || [], 'pending');
+  }catch(e){
+    list.innerHTML = '';
+    if(!e.silent) toast(e.message || 'Could not load pending scans');
+  }
+}
+async function removePendingFrontSheet(id){
+  if(!confirm('Remove this front sheet? It has not been saved with an invoice.')) return;
+  try{
+    await apiDelete('invoices/front-sheets/' + frontSheetIdNum(id));
+    loadFrontSheetPending();
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not remove that front sheet');
+  }
+}
+function scheduleFrontSheetSaved(){
+  clearTimeout(frontSheetSavedTimer);
+  frontSheetSavedTimer = setTimeout(loadFrontSheetSaved, 250);
+}
+async function loadFrontSheetSaved(){
+  const list = document.getElementById('frontSheetSavedList');
+  const q = (document.getElementById('frontSheetSavedSearch').value || '').trim();
+  const date = document.getElementById('frontSheetSavedDate').value;
+  if(!q && !date){
+    list.innerHTML = '<div class="empty-hint">Search for a supplier or choose a date.</div>';
+    return;
+  }
+  const params = new URLSearchParams({ status: 'saved' });
+  if(q) params.set('q', q);
+  if(date) params.set('date', date);
+  list.innerHTML = '<div class="loading">Loading saved invoices…</div>';
+  try{
+    const data = await apiGet('invoices/front-sheets?' + params.toString());
+    list.innerHTML = frontSheetTable(data.sheets || [], 'saved');
+  }catch(e){
+    list.innerHTML = '';
+    if(!e.silent) toast(e.message || 'Could not load saved invoices');
+  }
+}
+async function viewSavedFrontSheet(id){
+  try{
+    const res = await fetch(API_BASE + 'invoices/front-sheets/' + frontSheetIdNum(id) + '/file', { headers: apiAuthHeaders() });
+    if(!res.ok) await apiThrow(res, 'GET', 'invoices/front-sheets/' + id + '/file');
+    const blob = await res.blob();
+    if(frontSheetPreviewUrl) URL.revokeObjectURL(frontSheetPreviewUrl);
+    frontSheetPreviewUrl = URL.createObjectURL(blob);
+    const frame = document.getElementById('frontSheetSavedPdf');
+    frame.src = frontSheetPreviewUrl;
+    frame.style.display = 'block';
+    frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not open that invoice');
+  }
+}
+function renderFrontSheetUploadResult(data){
+  const lines = [];
+  (data.saved || []).forEach(row => {
+    lines.push('Saved ' + row.barcode + ' · ' + (row.supplier_name || '') + ' · ' + frontSheetUkDate(row.sheet_date) + ' · ' + row.pages + ' page' + (row.pages === 1 ? '' : 's'));
+  });
+  (data.duplicates || []).forEach(row => {
+    lines.push((row.barcode || 'A barcode') + ' was already saved and was left as it is.');
+  });
+  (data.unrecognized || []).forEach(code => {
+    lines.push(code + ' did not match a printed front sheet, so those pages were not saved.');
+  });
+  (data.leading_pages || []).forEach(row => {
+    lines.push(row.file + ': ' + row.pages + ' page' + (row.pages === 1 ? '' : 's') + ' before the first front sheet were not saved.');
+  });
+  (data.file_errors || []).forEach(msg => lines.push(msg));
+  const box = document.getElementById('frontSheetUploadResult');
+  if(!lines.length){
+    box.innerHTML = '<div class="empty-hint">Nothing was saved.</div>';
+    return;
+  }
+  box.innerHTML = '<div class="lbl-panel">' + lines.map(line => '<p style="margin:0 0 8px;">' + escapeHtml(line) + '</p>').join('') + '</div>';
+}
+async function uploadFrontSheetInvoices(){
+  const input = document.getElementById('frontSheetFiles');
+  const result = document.getElementById('frontSheetUploadResult');
+  if(!input.files || !input.files.length){ toast('Choose at least one PDF'); return; }
+  const body = new FormData();
+  for(const file of input.files) body.append('files', file);
+  const btn = document.getElementById('frontSheetUploadBtn');
+  btn.disabled = true;
+  result.innerHTML = '<div class="loading">Splitting invoices…</div>';
+  try{
+    const res = await fetch(API_BASE + 'invoices/front-sheets/upload', {
+      method: 'POST',
+      headers: apiAuthHeaders(),
+      body
+    });
+    if(!res.ok) await apiThrow(res, 'POST', 'invoices/front-sheets/upload');
+    renderFrontSheetUploadResult(await res.json());
+    input.value = '';
+  }catch(e){
+    result.innerHTML = '';
+    if(!e.silent) toast(e.message || 'Could not save the invoices');
+  }finally{
+    btn.disabled = false;
   }
 }
 
