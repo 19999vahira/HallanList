@@ -1546,7 +1546,132 @@
       <button type="button" class="gi-orb" onclick="openGoodsInOrdersPlaced()">Supplier order placed</button>
       <button type="button" class="gi-orb" id="giScanOrb" style="display:none;" onclick="openGoodsInScanList()">Scan goods</button>
       <button type="button" class="gi-orb" id="giInvoiceOrb" style="display:none;" onclick="openGoodsInInvoiceList()">Invoices</button>
+      <button type="button" class="gi-orb" onclick="openGoodsInScanSheets()">Scan sheets</button>
+      <button type="button" class="gi-orb" onclick="openGoodsInRegister()">Register</button>
     </div>
+  </div>
+
+  <div id="view-goods-in-scan-sheets" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <span class="current">Scan sheets</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2>Scan sheets</h2>
+      <p>Upload PDFs. Each front-sheet barcode starts a delivery, and the pages are saved against that printed sheet.</p>
+    </div>
+    <div class="lbl-panel" style="max-width:640px;">
+      <div class="lbl-f">
+        <label for="giScanSheetFiles">PDF files</label>
+        <input type="file" id="giScanSheetFiles" accept="application/pdf,.pdf" multiple>
+      </div>
+      <button class="btn-amber" id="giScanSheetUploadBtn" style="margin-top:14px;" onclick="uploadGoodsInScanSheets()">Save invoices</button>
+    </div>
+    <div id="giScanSheetResult" style="margin-top:16px;"></div>
+  </div>
+
+  <div id="view-goods-in-register" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <span class="current">Register</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2>Register</h2>
+      <p>Search a supplier, then choose the day the goods were received.</p>
+    </div>
+    <div class="lbl-panel" style="max-width:480px;margin-bottom:16px;">
+      <div class="lbl-f">
+        <label for="giRegisterFind">Supplier name</label>
+        <input type="text" id="giRegisterFind" placeholder="Type a supplier name…" autocomplete="off" oninput="scheduleGoodsInRegister()">
+      </div>
+    </div>
+    <div id="giRegisterList"><div class="empty-hint">Type a supplier name.</div></div>
+  </div>
+
+  <div id="view-goods-in-register-dates" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInRegister()">Register</button><span class="sep">/</span>
+      <span class="current" id="giRegisterDatesCrumb">Dates</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2 id="giRegisterDatesTitle">Dates</h2>
+      <p>Choose a day to open that delivery.</p>
+    </div>
+    <div id="giRegisterDates"></div>
+  </div>
+
+  <div id="view-goods-in-register-day" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInRegister()">Register</button><span class="sep">/</span>
+      <button onclick="openGoodsInRegisterDates()">Dates</button><span class="sep">/</span>
+      <span class="current" id="giRegisterDayCrumb">Delivery</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2 id="giRegisterDayTitle">Delivery</h2>
+      <p>Supplier order, scanned goods, invoices, and the saved PDF for this day.</p>
+    </div>
+    <div class="gi-redgrid">
+      <button type="button" class="gi-redcard" onclick="openGoodsInRegisterOrder()">Supplier order</button>
+      <button type="button" class="gi-redcard" onclick="openGoodsInRegisterScan()">Scanned goods</button>
+      <button type="button" class="gi-redcard" onclick="openGoodsInRegisterInvoices()">Invoices</button>
+      <button type="button" class="gi-redcard" onclick="openGoodsInRegisterPdf()">PDF invoice</button>
+    </div>
+  </div>
+
+  <div id="view-goods-in-register-order" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInRegisterDay()">Delivery</button><span class="sep">/</span>
+      <span class="current">Supplier order</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2>Supplier order</h2>
+      <p>The order placed for this supplier, and the day the goods were received.</p>
+    </div>
+    <div id="giRegisterOrder"></div>
+  </div>
+
+  <div id="view-goods-in-register-scan" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInRegisterDay()">Delivery</button><span class="sep">/</span>
+      <span class="current">Scanned goods</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2>Scanned goods</h2>
+      <p>Each item and the person who scanned that delivery.</p>
+    </div>
+    <div id="giRegisterScan"></div>
+  </div>
+
+  <div id="view-goods-in-register-pdf" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInRegisterDay()">Delivery</button><span class="sep">/</span>
+      <span class="current">PDF invoice</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2>PDF invoice</h2>
+      <p>The scanned invoice saved for this delivery.</p>
+    </div>
+    <iframe id="giRegisterPdf" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:8px;display:none;background:#fff;" title="Scanned invoice"></iframe>
+    <div id="giRegisterPdfMsg"></div>
   </div>
 
   <div id="view-goods-in-scan" class="view gi-screen">
@@ -6272,6 +6397,234 @@ async function openGoodsInOrderScan(orderId){
   }
 }
 function openGoodsInSupplierPlaced(){ showView('view-goods-in-supplier'); }
+
+function openGoodsInScanSheets(){
+  showView('view-goods-in-scan-sheets');
+  const result = document.getElementById('giScanSheetResult');
+  if(result) result.innerHTML = '';
+}
+function giScanSheetLines(data){
+  const lines = [];
+  (data.saved || []).forEach(row => {
+    lines.push('Saved ' + row.barcode + ' · ' + (row.supplier_name || '') + ' · ' + frontSheetUkDate(row.sheet_date) + ' · ' + row.pages + ' page' + (row.pages === 1 ? '' : 's'));
+    if(row.copy_error) lines.push(row.barcode + ' was saved, but this PC could not put the file in Hallan supplier invoices.');
+  });
+  (data.duplicates || []).forEach(row => {
+    lines.push((row.barcode || 'A barcode') + ' was already saved and was left as it is.');
+  });
+  (data.unrecognized || []).forEach(code => {
+    lines.push(code + ' did not match a printed front sheet, so those pages were not saved.');
+  });
+  (data.leading_pages || []).forEach(row => {
+    lines.push(row.file + ': ' + row.pages + ' page' + (row.pages === 1 ? '' : 's') + ' before the first front sheet were not saved.');
+  });
+  (data.file_errors || []).forEach(msg => lines.push(msg));
+  return lines;
+}
+async function uploadGoodsInScanSheets(){
+  const input = document.getElementById('giScanSheetFiles');
+  const result = document.getElementById('giScanSheetResult');
+  if(!input.files || !input.files.length){ toast('Choose at least one PDF'); return; }
+  const body = new FormData();
+  for(const file of input.files) body.append('files', file);
+  const btn = document.getElementById('giScanSheetUploadBtn');
+  btn.disabled = true;
+  result.innerHTML = '<div class="loading">Splitting invoices…</div>';
+  try{
+    const res = await fetch(API_BASE + 'goodsin/scan-sheets/upload', {
+      method: 'POST',
+      headers: apiAuthHeaders(),
+      body
+    });
+    if(!res.ok) await apiThrow(res, 'POST', 'goodsin/scan-sheets/upload');
+    const data = await res.json();
+    for(const row of [...(data.saved || []), ...(data.duplicates || [])]){
+      if(row.stored === 'database') row.copy_error = !(await copySavedFrontSheetToFolder(row));
+    }
+    const lines = giScanSheetLines(data);
+    result.innerHTML = lines.length
+      ? '<div class="lbl-panel">' + lines.map(line => '<p style="margin:0 0 8px;">' + escapeHtml(line) + '</p>').join('') + '</div>'
+      : '<div class="empty-hint">Nothing was saved.</div>';
+    input.value = '';
+  }catch(e){
+    result.innerHTML = '';
+    if(!e.silent) toast(e.message || 'Could not save the invoices');
+  }finally{
+    btn.disabled = false;
+  }
+}
+let giRegisterTimer = null;
+let giRegisterSupplier = '';
+let giRegisterDeliveries = [];
+let giRegisterDelivery = null;
+let giRegisterPdfUrl = '';
+function openGoodsInRegister(){
+  showView('view-goods-in-register');
+  const find = document.getElementById('giRegisterFind');
+  if(find && !find.value){
+    const list = document.getElementById('giRegisterList');
+    if(list) list.innerHTML = '<div class="empty-hint">Type a supplier name.</div>';
+  }else{
+    loadGoodsInRegister();
+  }
+}
+function scheduleGoodsInRegister(){
+  clearTimeout(giRegisterTimer);
+  giRegisterTimer = setTimeout(loadGoodsInRegister, 250);
+}
+async function loadGoodsInRegister(){
+  const list = document.getElementById('giRegisterList');
+  const q = (document.getElementById('giRegisterFind').value || '').trim();
+  if(!q){
+    list.innerHTML = '<div class="empty-hint">Type a supplier name.</div>';
+    return;
+  }
+  list.innerHTML = '<div class="loading">Searching…</div>';
+  try{
+    const data = await apiGet('goodsin/register/suppliers?q=' + encodeURIComponent(q));
+    const names = data.suppliers || [];
+    if(!names.length){
+      list.innerHTML = '<div class="empty-hint">No deliveries for that supplier.</div>';
+      return;
+    }
+    list.innerHTML = '';
+    names.forEach(name => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gi-block';
+      btn.textContent = name;
+      btn.addEventListener('click', () => openGoodsInRegisterDates(name));
+      list.appendChild(btn);
+    });
+  }catch(e){
+    list.innerHTML = '';
+    if(!e.silent) toast(e.message || 'Could not search suppliers');
+  }
+}
+async function openGoodsInRegisterDates(name){
+  giRegisterSupplier = name || giRegisterSupplier;
+  showView('view-goods-in-register-dates');
+  const title = document.getElementById('giRegisterDatesTitle');
+  const crumb = document.getElementById('giRegisterDatesCrumb');
+  if(title) title.textContent = giRegisterSupplier || 'Dates';
+  if(crumb) crumb.textContent = giRegisterSupplier || 'Dates';
+  const box = document.getElementById('giRegisterDates');
+  box.innerHTML = '<div class="loading">Loading dates…</div>';
+  try{
+    const data = await apiGet('goodsin/register/dates?supplier=' + encodeURIComponent(giRegisterSupplier));
+    giRegisterDeliveries = data.deliveries || [];
+    if(!giRegisterDeliveries.length){
+      box.innerHTML = '<div class="empty-hint">No dates for this supplier.</div>';
+      return;
+    }
+    const counts = {};
+    giRegisterDeliveries.forEach(row => { counts[row.day] = (counts[row.day] || 0) + 1; });
+    box.innerHTML = '';
+    giRegisterDeliveries.forEach((row, index) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gi-block';
+      const label = document.createElement('strong');
+      label.textContent = giFormatOrdered(row.day) || row.day;
+      btn.appendChild(label);
+      if(counts[row.day] > 1 && row.at_time){
+        const meta = document.createElement('span');
+        meta.textContent = row.at_time;
+        btn.appendChild(meta);
+      }
+      btn.addEventListener('click', () => openGoodsInRegisterDay(index));
+      box.appendChild(btn);
+    });
+  }catch(e){
+    box.innerHTML = '';
+    if(!e.silent) toast(e.message || 'Could not load dates');
+  }
+}
+async function openGoodsInRegisterDay(index){
+  const picked = giRegisterDeliveries[index];
+  if(!picked){ openGoodsInRegisterDates(); return; }
+  showView('view-goods-in-register-day');
+  const title = document.getElementById('giRegisterDayTitle');
+  const crumb = document.getElementById('giRegisterDayCrumb');
+  const label = giFormatOrdered(picked.day) || picked.day;
+  if(title) title.textContent = (giRegisterSupplier || 'Delivery') + ' · ' + label;
+  if(crumb) crumb.textContent = label;
+  try{
+    const params = new URLSearchParams({
+      supplier: giRegisterSupplier,
+      date: picked.day || '',
+      session_id: picked.session_id || '',
+      sheet_id: picked.sheet_id || ''
+    });
+    giRegisterDelivery = await apiGet('goodsin/register/delivery?' + params.toString());
+  }catch(e){
+    giRegisterDelivery = null;
+    if(!e.silent) toast(e.message || 'Could not open that day');
+  }
+}
+function openGoodsInRegisterOrder(){
+  if(!giRegisterDelivery){ openGoodsInRegisterDates(); return; }
+  showView('view-goods-in-register-order');
+  const order = giRegisterDelivery.order || {};
+  const box = document.getElementById('giRegisterOrder');
+  const rows = [
+    ['Supplier', order.supplier_name || giRegisterDelivery.supplier_name],
+    ['Ordered', giFormatOrdered(order.ordered_on) || '—'],
+    ['Ordered by', order.ordered_by || '—'],
+    ['Received', giFormatOrdered(order.received_on || giRegisterDelivery.received_on) || '—']
+  ];
+  box.innerHTML = '<table class="gi-table"><tbody>' + rows.map(([label, value]) =>
+    '<tr><th>' + escapeHtml(label) + '</th><td>' + escapeHtml(value || '—') + '</td></tr>'
+  ).join('') + '</tbody></table>';
+}
+function openGoodsInRegisterScan(){
+  if(!giRegisterDelivery){ openGoodsInRegisterDates(); return; }
+  showView('view-goods-in-register-scan');
+  const box = document.getElementById('giRegisterScan');
+  const items = giRegisterDelivery.items || [];
+  if(!items.length){
+    box.innerHTML = '<div class="empty-hint">No scanned goods for this day.</div>';
+    return;
+  }
+  const body = items.map(item =>
+    '<tr><td>' + escapeHtml(item.item_name || '—') + '</td><td>' + escapeHtml(item.quantity == null ? '—' : String(item.quantity)) + '</td><td>' + escapeHtml(item.scanned_by || '—') + '</td></tr>'
+  ).join('');
+  box.innerHTML = '<div class="gi-table-wrap"><table class="gi-table"><thead><tr><th>Item</th><th>Quantity</th><th>Scanned by</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+}
+function openGoodsInRegisterInvoices(){
+  if(!giRegisterDelivery || !giRegisterDelivery.session_id){
+    toast('This day has no finished scan to invoice');
+    return;
+  }
+  giInvoiceSession = { session_id: giRegisterDelivery.session_id, supplier_name: giRegisterDelivery.supplier_name };
+  openGoodsInInvoiceStages(giRegisterDelivery.session_id);
+}
+async function openGoodsInRegisterPdf(){
+  if(!giRegisterDelivery){ openGoodsInRegisterDates(); return; }
+  showView('view-goods-in-register-pdf');
+  const frame = document.getElementById('giRegisterPdf');
+  const msg = document.getElementById('giRegisterPdfMsg');
+  frame.style.display = 'none';
+  frame.removeAttribute('src');
+  if(!giRegisterDelivery.sheet_id){
+    msg.innerHTML = '<div class="empty-hint">No scanned PDF has been saved for this day.</div>';
+    return;
+  }
+  msg.innerHTML = '<div class="loading">Opening the PDF…</div>';
+  try{
+    const res = await fetch(API_BASE + 'goodsin/front-sheets/' + frontSheetIdNum(giRegisterDelivery.sheet_id) + '/file', { headers: apiAuthHeaders() });
+    if(!res.ok) await apiThrow(res, 'GET', 'goodsin/front-sheets/' + giRegisterDelivery.sheet_id + '/file');
+    const blob = await res.blob();
+    if(giRegisterPdfUrl) URL.revokeObjectURL(giRegisterPdfUrl);
+    giRegisterPdfUrl = URL.createObjectURL(blob);
+    frame.src = giRegisterPdfUrl;
+    frame.style.display = 'block';
+    msg.innerHTML = '';
+  }catch(e){
+    msg.innerHTML = '';
+    if(!e.silent) toast(e.message || 'Could not open the PDF');
+  }
+}
 
 async function refreshGoodsInInvoiceOrb(){
   const orb = document.getElementById('giInvoiceOrb');
