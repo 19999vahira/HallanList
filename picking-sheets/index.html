@@ -1808,7 +1808,10 @@
     </div>
     <div class="actionbar">
       <span></span>
-      <button class="btn-amber" onclick="finishGoodsInInvoicing()">Finished</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
+        <button class="btn-amber" onclick="finishGoodsInInvoicing()">Finished</button>
+      </div>
     </div>
     <div id="giInvoicingBox"><div class="loading">Loading…</div></div>
   </div>
@@ -1831,6 +1834,7 @@
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn-ghost" onclick="downloadGoodsInPriceChanges()">Download</button>
         <button class="btn-ghost" onclick="downloadGoodsInRetailCSV()">Retail CSV</button>
+        <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
         <button class="btn-amber" onclick="finishGoodsInPriceChanges()">Finished</button>
       </div>
     </div>
@@ -1855,6 +1859,7 @@
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn-ghost" onclick="downloadGoodsInQuantityUpdate()">Quant update</button>
         <button class="btn-ghost" onclick="giQtyReload()">Check again</button>
+        <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
         <button class="btn-amber" onclick="finishGoodsInQuantity()">Finished</button>
       </div>
     </div>
@@ -1878,6 +1883,7 @@
       <span></span>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn-ghost" id="giFrontPrintBtn" onclick="printGoodsInFrontSheet()">Print</button>
+        <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
         <button class="btn-amber" onclick="finishGoodsInFrontSheet()">Finished</button>
       </div>
     </div>
@@ -1912,6 +1918,7 @@
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn-ghost" onclick="giDiscMail()">Inform through mail</button>
         <button class="btn-ghost" onclick="giDiscWhatsApp()">Inform through WhatsApp</button>
+        <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
         <button class="btn-amber" onclick="finishGoodsInDiscrepancies()">Finished</button>
       </div>
     </div>
@@ -6315,7 +6322,7 @@ async function refreshGoodsInScanOrb(){
   const orb = document.getElementById('giScanOrb');
   if(!orb) return;
   try{
-    const data = await apiGet('goodsin/placed-orders?scanning=yes');
+    const data = await apiGet('goodsin/placed-orders?scanning=yes&scanlist=open');
     const orders = (data && data.orders) || [];
     orb.style.display = orders.length ? '' : 'none';
   }catch(e){
@@ -6331,7 +6338,7 @@ async function loadGoodsInScanList(){
   if(!box) return;
   box.innerHTML = '<div class="loading">Loading…</div>';
   try{
-    const data = await apiGet('goodsin/placed-orders?scanning=yes');
+    const data = await apiGet('goodsin/placed-orders?scanning=yes&scanlist=open');
     giScanOrders = (data && data.orders) || [];
     if(!giScanOrders.length){
       box.innerHTML = '<div class="empty-hint">No orders are ready to scan.</div>';
@@ -6376,18 +6383,22 @@ async function openGoodsInOrderScan(orderId){
       String(session.supplier_name || '').trim().toLowerCase() === supplierName.toLowerCase()
     );
     if(existing){
+      await apiPut('goodsin/sessions/' + existing.session_id + '/placed-order', { order_id: orderId });
       await resumeGoodsInSession(existing.session_id);
+      if(goodsInCurrentSession) goodsInCurrentSession.placed_order_id = orderId;
       return;
     }
     const created = await apiPost('goods-in/sessions/', {
       supplier_name: supplierName,
-      scanned_by: person || 'Goods In'
+      scanned_by: person || 'Goods In',
+      placed_order_id: orderId
     });
     goodsInCurrentSession = {
       session_id: created.session_id,
       supplier_name: supplierName,
       scanned_by: person || 'Goods In',
-      started_at: new Date().toISOString()
+      started_at: new Date().toISOString(),
+      placed_order_id: orderId
     };
     goodsInCurrentItems = [];
     openScanGoodsSessionView();
@@ -6646,6 +6657,16 @@ let giInvoiceTimer = null;
 function openGoodsInInvoiceList(){
   showView('view-goods-in-invoices');
   loadGoodsInInvoiceList();
+}
+async function moveGoodsInBackToScan(){
+  if(!giInvoiceSession) return;
+  try{
+    await apiPost('goodsin/sessions/' + giInvoiceSession.session_id + '/return-to-scan', {});
+    toast('Moved back to Scan goods');
+    openGoodsInScanList();
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not move this back to Scan goods');
+  }
 }
 async function loadGoodsInInvoiceList(){
   const box = document.getElementById('giInvoiceList');
@@ -20023,7 +20044,10 @@ function downloadScanGoodsCsv(){
 async function finishScanGoodsSession(){
   if(goodsInCurrentItems.length === 0){ toast('Scan at least one item first'); return; }
   try{
-    await apiPost('goods-in/sessions/' + goodsInCurrentSession.session_id + '/complete/', {});
+    const body = (goodsInFromGoodsIn && goodsInCurrentSession && goodsInCurrentSession.placed_order_id)
+      ? { placed_order_id: goodsInCurrentSession.placed_order_id }
+      : {};
+    await apiPost('goods-in/sessions/' + goodsInCurrentSession.session_id + '/complete/', body);
     toast('Scan finished — expiry dates are saved permanently.');
     if(goodsInFromGoodsIn){
       goodsInFromGoodsIn = false;
