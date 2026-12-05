@@ -166,7 +166,7 @@
   }
   button.gi-redcard:hover{background:#f3c4c4;border-color:#d98989;}
   button.gi-redcard:focus-visible{outline:2px solid #9b3a3a;outline-offset:2px;}
-  .gi-filters{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 14px;}
+  .gi-filters{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:center;margin:0 0 14px;}
   button.gi-new{
     border:none;background:transparent;padding:0;cursor:pointer;
     font-family:inherit;font-size:14px;font-weight:700;color:var(--ink,#1a2233);
@@ -182,8 +182,8 @@
     margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;
   }
   .gi-new-panel label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;}
-  .gi-new-panel input{
-    font-size:13px;font-weight:500;padding:6px 8px;border:1px solid var(--line);border-radius:6px;min-width:160px;
+  .gi-new-panel input, .gi-new-panel select{
+    font-size:13px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:6px;min-width:180px;background:#fff;
   }
   .gi-new-panel .gi-new-err{flex-basis:100%;color:var(--danger,#b42318);font-size:12px;min-height:0;}
   label.gi-yes{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;}
@@ -1594,10 +1594,19 @@
           <option value="unallocated">Unallocated</option>
         </select>
       </label>
+      <label class="gi-drop">Scan
+        <select id="giScan" onchange="setGoodsInOrderScanning(this.value)">
+          <option value="">All</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </select>
+      </label>
     </div>
     <div id="giNewOrder" class="gi-new-panel" style="display:none;">
       <label>Supplier name
-        <input type="text" id="giNewSupplier" maxlength="200" autocomplete="off">
+        <select id="giNewSupplier">
+          <option value="">Select a supplier</option>
+        </select>
       </label>
       <label>Date
         <input type="date" id="giNewDate">
@@ -6023,7 +6032,7 @@ async function loadGoodsInScanList(){
     wrap.className = 'gi-table-wrap';
     const table = document.createElement('table');
     table.className = 'gi-table';
-    table.innerHTML = '<thead><tr><th>Supplier</th><th>Date</th><th></th></tr></thead>';
+    table.innerHTML = '<thead><tr><th>Supplier</th><th>Yes on</th><th></th></tr></thead>';
     const tbody = document.createElement('tbody');
     giScanOrders.forEach(row => {
       const id = Number(row.order_id);
@@ -6031,7 +6040,7 @@ async function loadGoodsInScanList(){
       const tr = document.createElement('tr');
       tr.innerHTML =
         '<td>' + escapeHtml(row.supplier_name || '—') + '</td>' +
-        '<td>' + escapeHtml(giFormatOrdered(row.ordered_at)) + '</td>' +
+        '<td>' + escapeHtml(giFormatOrdered(row.scanning_yes_at)) + '</td>' +
         '<td><button type="button" class="gi-scan-btn">Scan goods</button></td>';
       tr.querySelector('button').addEventListener('click', () => openGoodsInOrderScan(id));
       tbody.appendChild(tr);
@@ -6081,6 +6090,7 @@ function openGoodsInSupplierPlaced(){ showView('view-goods-in-supplier'); }
 
 let giPlacedRange = '1w';
 let giPlacedExpected = '';
+let giPlacedScanning = '';
 let giOrdersLoad = 0;
 
 function openGoodsInOrdersPlaced(){
@@ -6095,11 +6105,17 @@ function setGoodsInOrderExpected(expected){
   giPlacedExpected = expected || '';
   loadGoodsInOrdersPlaced();
 }
+function setGoodsInOrderScanning(scanning){
+  giPlacedScanning = scanning || '';
+  loadGoodsInOrdersPlaced();
+}
 function syncGoodsInOrderFilters(){
   const range = document.getElementById('giRange');
   const expected = document.getElementById('giExpected');
+  const scanning = document.getElementById('giScan');
   if(range) range.value = giPlacedRange;
   if(expected) expected.value = giPlacedExpected;
+  if(scanning) scanning.value = giPlacedScanning;
 }
 function giToday(){
   const d = new Date();
@@ -6107,13 +6123,38 @@ function giToday(){
   const day = String(d.getDate()).padStart(2, '0');
   return d.getFullYear() + '-' + month + '-' + day;
 }
-function openGoodsInNewOrder(){
+async function loadGoodsInSupplierOptions(){
+  const sel = document.getElementById('giNewSupplier');
+  if(!sel) return;
+  const current = sel.value;
+  sel.innerHTML = '';
+  const blank = document.createElement('option');
+  blank.value = '';
+  blank.textContent = 'Select a supplier';
+  sel.appendChild(blank);
+  try{
+    const data = await apiGet('goodsin/suppliers');
+    (data.suppliers || []).forEach(supplier => {
+      const name = String(supplier.name || '').trim();
+      if(!name) return;
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      sel.appendChild(opt);
+    });
+    if(current) sel.value = current;
+  }catch(e){
+    const err = document.getElementById('giNewErr');
+    if(err && !e.silent) err.textContent = e.message || 'Could not load suppliers.';
+  }
+}
+async function openGoodsInNewOrder(){
   const panel = document.getElementById('giNewOrder');
-  document.getElementById('giNewSupplier').value = '';
   document.getElementById('giNewDate').value = giToday();
   document.getElementById('giNewPerson').value = (portalSession && portalSession.name) ? portalSession.name : '';
   document.getElementById('giNewErr').textContent = '';
   panel.style.display = 'flex';
+  await loadGoodsInSupplierOptions();
   document.getElementById('giNewSupplier').focus();
 }
 function closeGoodsInNewOrder(){
@@ -6139,11 +6180,11 @@ async function saveGoodsInNewOrder(){
   }
 }
 function giFormatOrdered(value){
-  const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   if(!m) return '—';
   const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const month = months[Number(m[2]) - 1] || '';
-  return Number(m[3]) + ' ' + month + ' ' + m[1] + ', ' + m[4] + ':' + m[5];
+  return Number(m[3]) + ' ' + month + ' ' + m[1];
 }
 async function loadGoodsInOrdersPlaced(){
   const box = document.getElementById('giOrdersBox');
@@ -6153,6 +6194,7 @@ async function loadGoodsInOrdersPlaced(){
   box.innerHTML = '<div class="loading">Loading…</div>';
   const params = new URLSearchParams({ range: giPlacedRange });
   if(giPlacedExpected) params.set('expected', giPlacedExpected);
+  if(giPlacedScanning) params.set('scanning', giPlacedScanning);
   try{
     const data = await apiGet('goodsin/placed-orders?' + params.toString());
     if(load !== giOrdersLoad) return;
