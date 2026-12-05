@@ -1544,8 +1544,8 @@
     </div>
     <div class="gi-orbs">
       <button type="button" class="gi-orb" onclick="openGoodsInOrdersPlaced()">Supplier order placed</button>
-      <button type="button" class="gi-orb" id="giScanOrb" style="display:none;" onclick="openGoodsInScanList()">Scan goods</button>
-      <button type="button" class="gi-orb" id="giInvoiceOrb" style="display:none;" onclick="openGoodsInInvoiceList()">Invoices</button>
+      <button type="button" class="gi-orb" id="giScanOrb" onclick="openGoodsInScanList()">Scan goods</button>
+      <button type="button" class="gi-orb" id="giInvoiceOrb" onclick="openGoodsInInvoiceList()">Invoices</button>
       <button type="button" class="gi-orb" onclick="openGoodsInScanSheets()">Scan sheets</button>
       <button type="button" class="gi-orb" onclick="openGoodsInRegister()">Register</button>
     </div>
@@ -6320,14 +6320,7 @@ let giScanOrders = [];
 let goodsInFromGoodsIn = false;
 async function refreshGoodsInScanOrb(){
   const orb = document.getElementById('giScanOrb');
-  if(!orb) return;
-  try{
-    const data = await apiGet('goodsin/placed-orders?scanning=yes&scanlist=open');
-    const orders = (data && data.orders) || [];
-    orb.style.display = orders.length ? '' : 'none';
-  }catch(e){
-    orb.style.display = 'none';
-  }
+  if(orb) orb.style.display = '';
 }
 function openGoodsInScanList(){
   showView('view-goods-in-scan');
@@ -6639,14 +6632,7 @@ async function openGoodsInRegisterPdf(){
 
 async function refreshGoodsInInvoiceOrb(){
   const orb = document.getElementById('giInvoiceOrb');
-  if(!orb) return;
-  try{
-    const data = await apiGet('goodsin/finished-sessions');
-    const sessions = (data && data.sessions) || [];
-    orb.style.display = sessions.length ? '' : 'none';
-  }catch(e){
-    orb.style.display = 'none';
-  }
+  if(orb) orb.style.display = '';
 }
 let giInvoiceSessions = [];
 let giInvoiceSession = null;
@@ -7278,16 +7264,27 @@ function renderGoodsInFrontSheet(){
     lookUp.className = 'btn-ghost';
     lookUp.textContent = 'Look up';
     let looking = false;
+    const choiceBox = document.createElement('div');
     const lookUpBarcode = async () => {
       const code = barcode.value.trim();
       if(!code || looking) return;
       looking = true;
       clearTimeout(giFrontSearchTimers[kind + '-scan']);
       lookUp.disabled = true;
+      choiceBox.innerHTML = '';
       try{
         const data = await apiGet('goodsin/barcode/' + encodeURIComponent(code));
+        if(data.items && data.items.length > 1){
+          choiceBox.appendChild(renderBarcodeChoices(data.items, chosen => {
+            giFrontAddItem(kind, chosen.name, chosen.retail_price);
+            barcode.value = '';
+          }));
+          barcode.focus();
+          return;
+        }
         if(!data.item){ toast('No stock item found for barcode ' + code); barcode.focus(); return; }
         giFrontAddItem(kind, data.item.name, data.item.retail_price);
+        barcode.value = '';
       }catch(e){
         if(!e.silent) toast(e.message || 'Could not look up that barcode');
       }finally{
@@ -7308,6 +7305,7 @@ function renderGoodsInFrontSheet(){
     scanRow.appendChild(barcode);
     scanRow.appendChild(lookUp);
     wrap.appendChild(scanRow);
+    wrap.appendChild(choiceBox);
     const nameInput = document.createElement('input');
     nameInput.type = 'text';
     nameInput.placeholder = 'Search item name…';
@@ -7870,6 +7868,15 @@ async function handleWarehouseDamageScannedCode(code){
   try{
     const data = await apiGet('warehouse/damage-scan-lookup/' + encodeURIComponent(code) + '/');
     loadingEl.remove();
+    if(data.items && data.items.length > 1){
+      box.prepend(renderBarcodeChoices(data.items, chosen => warehouseDamageScanFound(chosen), () => {
+        warehouseDamageScanBusy = false;
+        processWarehouseDamageScanQueue();
+        if(input) input.focus();
+      }));
+      if(input) input.focus();
+      return;
+    }
     if(!data.item){
       const fail = document.createElement('div');
       fail.className = 'scanfail';
@@ -12471,9 +12478,39 @@ function submitStockInfoQuickAddBarcode(){
   const code = document.getElementById('stockInfoQuickAddBarcodeInput').value.trim();
   if(!code) return;
   document.getElementById('stockInfoQuickAddBarcodeInput').value = '';
-  stockInfoQuickAddPending = { barcode: code };
+  const box = document.getElementById('stockInfoQuickAddFeedback');
+  box.innerHTML = '';
+  const loading = document.createElement('div');
+  loading.className = 'loading';
+  loading.textContent = 'Looking up ' + code + '…';
+  box.appendChild(loading);
+  apiGet('stock/barcode/' + encodeURIComponent(code)).then(data => {
+    loading.remove();
+    if(data.items && data.items.length > 1){
+      box.appendChild(renderBarcodeChoices(data.items, chosen => openStockInfoQuickAddExpiry(code, chosen)));
+      return;
+    }
+    if(!data.item){
+      const fail = document.createElement('div');
+      fail.className = 'scanfail';
+      fail.textContent = 'No stock item found for barcode ' + code;
+      box.appendChild(fail);
+      return;
+    }
+    openStockInfoQuickAddExpiry(code, data.item);
+  }).catch(e => {
+    loading.remove();
+    const fail = document.createElement('div');
+    fail.className = 'scanfail';
+    fail.textContent = 'Lookup failed for ' + code;
+    box.appendChild(fail);
+    console.error(e);
+  });
+}
+function openStockInfoQuickAddExpiry(code, item){
+  stockInfoQuickAddPending = { barcode: code, stockid: item.stockid };
   closeModal('modalStockInfoQuickAddScanner');
-  document.getElementById('stockInfoQuickAddProduct').textContent = code;
+  document.getElementById('stockInfoQuickAddProduct').textContent = item.name || code;
   document.getElementById('stockInfoQuickAddSupplier').textContent = 'Supplier will be assigned automatically once added.';
   document.getElementById('stockInfoQuickAddDay').value = '';
   document.getElementById('stockInfoQuickAddMonth').value = '';
@@ -12494,7 +12531,12 @@ async function confirmStockInfoQuickAdd(){
   const expiryDate = buildExpiryDateString(day, month, year, err);
   if(expiryDate === false) return; // buildExpiryDateString already set the error message
   try{
-    const data = await apiPost('goods-in/quick-add/', { barcode: stockInfoQuickAddPending.barcode, expiry_date: expiryDate, quantity: qty });
+    const data = await apiPost('goods-in/quick-add/', { barcode: stockInfoQuickAddPending.barcode, stockid: stockInfoQuickAddPending.stockid, expiry_date: expiryDate, quantity: qty });
+    if(data.items && data.items.length > 1){
+      err.textContent = 'More than one product uses that barcode — scan it again and choose one';
+      err.style.display = 'block';
+      return;
+    }
     if(!data.item){
       err.textContent = 'No stock item found for that barcode';
       err.style.display = 'block';
@@ -19834,6 +19876,16 @@ async function handleGoodsInScannedCode(code){
     const suppidParam = goodsInCurrentSession.suppid ? ('?suppid=' + goodsInCurrentSession.suppid) : '';
     const data = await apiGet('goods-in/scan-lookup/' + encodeURIComponent(code) + '/' + suppidParam);
     loadingEl.remove();
+    if(data.items && data.items.length > 1){
+      box.prepend(renderBarcodeChoices(data.items, stock => {
+        goodsInPendingProduct = { stockid: stock.stockid, name: stock.name, barcode: stock.barcode || code, pack_size: stock.pack_size || null, current_stock: stock.current_stock };
+        goodsInReturnToScanner = true;
+        closeModal('modalGoodsInScanner');
+        openGoodsInExpiryModal(false);
+      }));
+      input.focus();
+      return;
+    }
     if(!data.item){
       const fail = document.createElement('div');
       fail.className = 'scanfail';
@@ -20272,6 +20324,15 @@ async function handleReturnsScannedCode(code){
   try{
     const data = await apiGet('returns/scan-lookup/' + encodeURIComponent(code) + '/');
     loadingEl.remove();
+    if(data.items && data.items.length > 1){
+      box.prepend(renderBarcodeChoices(data.items, chosen => returnsScanFound(chosen), () => {
+        returnsScanBusy = false;
+        processReturnsScanQueue();
+        if(input) input.focus();
+      }));
+      if(input) input.focus();
+      return;
+    }
     if(!data.item){
       const fail = document.createElement('div');
       fail.className = 'scanfail';
@@ -25111,6 +25172,44 @@ function onScannerNameSearch(){
     }
   }, 300);
 }
+function renderBarcodeChoices(items, onPick, onCancel){
+  const wrap = document.createElement('div');
+  wrap.className = 'scanresult-card';
+  const title = document.createElement('div');
+  title.className = 'srname';
+  title.textContent = items.length + ' items use this barcode. Which one do you want?';
+  wrap.appendChild(title);
+  items.forEach(it => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'searchresult';
+    row.style.cssText = 'width:100%;text-align:left;margin-top:8px;';
+    const name = document.createElement('div');
+    name.className = 'sname';
+    name.textContent = it.name || 'Unnamed item';
+    const meta = document.createElement('div');
+    meta.className = 'sstock';
+    const bits = [];
+    if(it.quantity !== undefined && it.quantity !== null && it.quantity !== '') bits.push(it.quantity + ' in stock');
+    else if(it.current_stock !== undefined && it.current_stock !== null && it.current_stock !== '') bits.push(it.current_stock + ' in stock');
+    if(it.retail_price !== undefined && it.retail_price !== null && it.retail_price !== '') bits.push(scanPriceText(it.retail_price));
+    meta.textContent = bits.join(' · ');
+    row.appendChild(name);
+    if(bits.length) row.appendChild(meta);
+    row.onclick = () => { wrap.remove(); onPick(it); };
+    wrap.appendChild(row);
+  });
+  if(onCancel){
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn-ghost';
+    cancel.textContent = 'Cancel';
+    cancel.style.marginTop = '8px';
+    cancel.onclick = () => { wrap.remove(); onCancel(); };
+    wrap.appendChild(cancel);
+  }
+  return wrap;
+}
 async function handleScannedCode(code){
   const input = document.getElementById('manualBarcodeInput');
   input.value = '';
@@ -25122,6 +25221,13 @@ async function handleScannedCode(code){
   try{
     const data = await apiGet('stock/barcode/' + encodeURIComponent(code));
     loadingEl.remove();
+    if(data.items && data.items.length > 1){
+      box.prepend(renderBarcodeChoices(data.items, chosen => {
+        box.prepend(renderScanResultCard(chosen, code));
+      }));
+      input.focus();
+      return;
+    }
     if(!data.item){
       const fail = document.createElement('div');
       fail.className = 'scanfail';
