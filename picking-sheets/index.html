@@ -2347,7 +2347,10 @@
       <input type="date" id="frontSheetSavedDate" onchange="loadFrontSheetSaved()">
     </div>
     <div id="frontSheetSavedList"></div>
-    <embed id="frontSheetSavedPdf" type="application/pdf" style="width:100%;height:70vh;display:none;margin-top:16px;border:1px solid var(--line);border-radius:8px;" title="Saved invoice">
+    <div id="frontSheetSavedPdfBar" style="display:none;margin-top:16px;">
+      <button class="btn-ghost" type="button" onclick="closeSavedFrontSheet()">Close</button>
+    </div>
+    <embed id="frontSheetSavedPdf" type="application/pdf" style="width:100%;height:70vh;display:none;margin-top:8px;border:1px solid var(--line);border-radius:8px;" title="Saved invoice">
   </div>
 
   <!-- LOCATION: ZONES -->
@@ -3449,6 +3452,7 @@
         <button class="btn-ghost" onclick="scanGoodsAddManually()">Scan Barcode</button>
         <button class="btn-ghost" onclick="scanGoodsSearchBarcode()">Search barcode</button>
         <button class="btn-ghost" onclick="downloadScanGoodsCsv()">Download CSV</button>
+        <button class="btn-ghost" onclick="openFrontSheetFromScanGoods()">Front Sheet</button>
         <button class="btn-amber" onclick="finishScanGoodsSession()">Finish</button>
       </div>
     </div>
@@ -23743,6 +23747,20 @@ function openFrontSheet(){
   if(!portalCan('invoices')){ toast('You do not have access to this section.'); return; }
   showView('view-front-sheet');
 }
+function openFrontSheetFromScanGoods(){
+  if(!portalCan('invoices')){ toast('You do not have access to this section.'); return; }
+  const name = (goodsInCurrentSession && goodsInCurrentSession.supplier_name) || '';
+  openFrontSheetPrint();
+  loadFrontSheetSuppliers().then(() => {
+    if(!name) return;
+    const find = document.getElementById('frontSheetSupplierFind');
+    if(find) find.value = '';
+    filterFrontSheetSuppliers();
+    const match = frontSheetSuppliers.find(s => String(s.name || '').toLowerCase() === name.toLowerCase());
+    const sel = document.getElementById('frontSheetSupplier');
+    if(match && sel) sel.value = frontSheetIdNum(match.suppid);
+  });
+}
 function openFrontSheetPrint(){
   showView('view-front-sheet-print');
   const date = document.getElementById('frontSheetDate');
@@ -23921,6 +23939,13 @@ async function loadFrontSheetSaved(){
     if(!e.silent) toast(e.message || 'Could not load saved invoices');
   }
 }
+function closeSavedFrontSheet(){
+  const frame = document.getElementById('frontSheetSavedPdf');
+  const bar = document.getElementById('frontSheetSavedPdfBar');
+  if(frame){ frame.src = ''; frame.style.display = 'none'; }
+  if(bar) bar.style.display = 'none';
+  if(frontSheetPreviewUrl){ URL.revokeObjectURL(frontSheetPreviewUrl); frontSheetPreviewUrl = ''; }
+}
 async function viewSavedFrontSheet(id){
   try{
     const res = await fetch(API_BASE + 'invoices/front-sheets/' + frontSheetIdNum(id) + '/file', { headers: apiAuthHeaders() });
@@ -23929,9 +23954,11 @@ async function viewSavedFrontSheet(id){
     if(frontSheetPreviewUrl) URL.revokeObjectURL(frontSheetPreviewUrl);
     frontSheetPreviewUrl = URL.createObjectURL(blob);
     const frame = document.getElementById('frontSheetSavedPdf');
+    const bar = document.getElementById('frontSheetSavedPdfBar');
     frame.src = frontSheetPreviewUrl;
     frame.style.display = 'block';
-    frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if(bar) bar.style.display = 'block';
+    if(bar) bar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }catch(e){
     if(!e.silent) toast(e.message || 'Could not open that invoice');
   }
