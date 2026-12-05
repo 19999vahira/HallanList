@@ -157,23 +157,42 @@
   }
   button.gi-orb:hover{background:#c9e6f8;border-color:#7eb6dc;}
   button.gi-orb:focus-visible{outline:2px solid #1d4b8f;outline-offset:2px;}
-  .gi-redgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:20px;}
+  .gi-redgrid{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:20px;}
   button.gi-redcard{
-    width:100%;min-height:92px;text-align:left;cursor:pointer;
-    background:#f7d4d4;border:1px solid #e3a3a3;border-radius:8px;padding:18px;
-    font-family:inherit;color:#5c2424;
+    width:120px;height:120px;border-radius:50%;padding:14px;
+    border:1px solid #e3a3a3;background:#f7d4d4;color:#5c2424;
+    font-family:inherit;font-size:12.5px;font-weight:700;line-height:1.25;
+    text-align:center;cursor:pointer;
   }
-  button.gi-redcard:hover{border-color:#e08a8a;}
+  button.gi-redcard:hover{background:#f3c4c4;border-color:#d98989;}
   button.gi-redcard:focus-visible{outline:2px solid #9b3a3a;outline-offset:2px;}
-  button.gi-redcard h4{margin:0 0 4px;font-size:15px;font-weight:600;}
-  button.gi-redcard span{display:block;font-size:12px;line-height:1.4;color:#7a3a3a;}
-  .gi-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;}
-  .gi-filters .lbl{font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--text-dim);margin-right:2px;}
-  button.gi-pill{
-    border:1px solid var(--line);background:var(--panel);color:var(--ink,#1a2233);
-    border-radius:999px;padding:4px 10px;font-size:12px;font-family:inherit;cursor:pointer;
+  .gi-filters{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 14px;}
+  button.gi-new{
+    border:none;background:transparent;padding:0;cursor:pointer;
+    font-family:inherit;font-size:14px;font-weight:700;color:var(--ink,#1a2233);
   }
-  button.gi-pill.on{background:#e7f3fb;border-color:#7eb6dc;color:#143c5c;font-weight:600;}
+  button.gi-new:hover{color:#1d4b8f;}
+  .gi-drop{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink,#1a2233);}
+  .gi-drop select{
+    font-family:inherit;font-size:13px;font-weight:700;color:var(--ink,#1a2233);
+    padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;
+  }
+  .gi-new-panel{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;
+    margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;
+  }
+  .gi-new-panel label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;}
+  .gi-new-panel input{
+    font-size:13px;font-weight:500;padding:6px 8px;border:1px solid var(--line);border-radius:6px;min-width:160px;
+  }
+  .gi-new-panel .gi-new-err{flex-basis:100%;color:var(--danger,#b42318);font-size:12px;min-height:0;}
+  label.gi-yes{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;}
+  label.gi-yes input{width:16px;height:16px;cursor:pointer;}
+  button.gi-scan-btn{
+    font-family:inherit;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:6px;
+    border:1px solid #1d4b8f;background:#1d4b8f;color:#fff;cursor:pointer;
+  }
+  button.gi-scan-btn:hover{background:#173763;}
   .gi-table-wrap{overflow-x:auto;}
   table.gi-table{width:100%;border-collapse:collapse;}
   table.gi-table th{
@@ -1513,7 +1532,22 @@
     </div>
     <div class="gi-orbs">
       <button type="button" class="gi-orb" onclick="openGoodsInSupplierPlaced()">Supplier order placed</button>
+      <button type="button" class="gi-orb" id="giScanOrb" style="display:none;" onclick="openGoodsInScanList()">Scan goods</button>
     </div>
+  </div>
+
+  <div id="view-goods-in-scan" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <span class="current">Scan goods</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2>Scan goods</h2>
+      <p>Orders marked Yes. Open Scan goods to scan that delivery.</p>
+    </div>
+    <div id="giScanList"><div class="loading">Loading…</div></div>
   </div>
 
   <div id="view-goods-in-supplier" class="view gi-screen">
@@ -1528,10 +1562,7 @@
       <p>Open a list for orders that have already been placed.</p>
     </div>
     <div class="gi-redgrid">
-      <button type="button" class="gi-redcard" onclick="openGoodsInOrdersPlaced()">
-        <h4>Orders placed</h4>
-        <span>Supplier, date, person, and expected date</span>
-      </button>
+      <button type="button" class="gi-redcard" onclick="openGoodsInOrdersPlaced()">Orders placed</button>
     </div>
   </div>
 
@@ -1548,13 +1579,35 @@
       <p>Supplier, when it was ordered, who placed it, and when it is expected. Expected on can be filled in later.</p>
     </div>
     <div class="gi-filters">
-      <span class="lbl">Ordered</span>
-      <button type="button" class="gi-pill" data-gi-range="1d" onclick="setGoodsInOrderRange('1d')">1 day</button>
-      <button type="button" class="gi-pill on" data-gi-range="1w" onclick="setGoodsInOrderRange('1w')">1 week</button>
-      <button type="button" class="gi-pill" data-gi-range="1m" onclick="setGoodsInOrderRange('1m')">1 month</button>
-      <span class="lbl">Expected</span>
-      <button type="button" class="gi-pill" data-gi-expected="allocated" onclick="setGoodsInOrderExpected('allocated')">Allocated</button>
-      <button type="button" class="gi-pill" data-gi-expected="unallocated" onclick="setGoodsInOrderExpected('unallocated')">Unallocated</button>
+      <button type="button" class="gi-new" onclick="openGoodsInNewOrder()">+ New order details</button>
+      <label class="gi-drop">Ordered
+        <select id="giRange" onchange="setGoodsInOrderRange(this.value)">
+          <option value="1d">1 day</option>
+          <option value="1w" selected>1 week</option>
+          <option value="1m">1 month</option>
+        </select>
+      </label>
+      <label class="gi-drop">Expected
+        <select id="giExpected" onchange="setGoodsInOrderExpected(this.value)">
+          <option value="">All</option>
+          <option value="allocated">Allocated</option>
+          <option value="unallocated">Unallocated</option>
+        </select>
+      </label>
+    </div>
+    <div id="giNewOrder" class="gi-new-panel" style="display:none;">
+      <label>Supplier name
+        <input type="text" id="giNewSupplier" maxlength="200" autocomplete="off">
+      </label>
+      <label>Date
+        <input type="date" id="giNewDate">
+      </label>
+      <label>Person
+        <input type="text" id="giNewPerson" maxlength="200" autocomplete="off">
+      </label>
+      <button type="button" class="btn-amber" onclick="saveGoodsInNewOrder()">Save</button>
+      <button type="button" class="btn-ghost" onclick="closeGoodsInNewOrder()">Cancel</button>
+      <div class="gi-new-err" id="giNewErr"></div>
     </div>
     <div id="giOrdersBox"><div class="loading">Loading…</div></div>
   </div>
@@ -3558,8 +3611,10 @@
   <div id="view-scan-goods-session" class="view">
     <div class="crumbrow">
       <button onclick="goHome()">Home</button><span class="sep">/</span>
-      <button onclick="openInvoices()">Invoices</button><span class="sep">/</span>
-      <button onclick="openScanGoodsHub()">Scan Goods</button><span class="sep">/</span>
+      <button id="scanGoodsCrumbInvoices" onclick="openInvoices()">Invoices</button><span class="sep" id="scanGoodsCrumbInvoicesSep">/</span>
+      <button id="scanGoodsCrumbHub" onclick="openScanGoodsHub()">Scan Goods</button><span class="sep" id="scanGoodsCrumbHubSep">/</span>
+      <button id="scanGoodsCrumbGoodsIn" onclick="openGoodsIn()" style="display:none;">Goods In</button><span class="sep" id="scanGoodsCrumbGoodsInSep" style="display:none;">/</span>
+      <button id="scanGoodsCrumbScan" onclick="openGoodsInScanList()" style="display:none;">Scan goods</button><span class="sep" id="scanGoodsCrumbScanSep" style="display:none;">/</span>
       <span class="current" id="scanGoodsSessionCrumb">Session</span>
     </div>
     <div class="hero">
@@ -5931,7 +5986,97 @@ function showView(id){
 function goHome(){ showView('view-home'); }
 
 /* ============ GOODS IN ============ */
-function openGoodsIn(){ showView('view-goods-in'); }
+function openGoodsIn(){
+  showView('view-goods-in');
+  refreshGoodsInScanOrb();
+}
+let giScanOrders = [];
+let goodsInFromGoodsIn = false;
+async function refreshGoodsInScanOrb(){
+  const orb = document.getElementById('giScanOrb');
+  if(!orb) return;
+  try{
+    const data = await apiGet('goodsin/placed-orders?scanning=yes');
+    const orders = (data && data.orders) || [];
+    orb.style.display = orders.length ? '' : 'none';
+  }catch(e){
+    orb.style.display = 'none';
+  }
+}
+function openGoodsInScanList(){
+  showView('view-goods-in-scan');
+  loadGoodsInScanList();
+}
+async function loadGoodsInScanList(){
+  const box = document.getElementById('giScanList');
+  if(!box) return;
+  box.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const data = await apiGet('goodsin/placed-orders?scanning=yes');
+    giScanOrders = (data && data.orders) || [];
+    if(!giScanOrders.length){
+      box.innerHTML = '<div class="empty-hint">No orders are ready to scan.</div>';
+      refreshGoodsInScanOrb();
+      return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'gi-table-wrap';
+    const table = document.createElement('table');
+    table.className = 'gi-table';
+    table.innerHTML = '<thead><tr><th>Supplier</th><th>Date</th><th></th></tr></thead>';
+    const tbody = document.createElement('tbody');
+    giScanOrders.forEach(row => {
+      const id = Number(row.order_id);
+      if(!id) return;
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + escapeHtml(row.supplier_name || '—') + '</td>' +
+        '<td>' + escapeHtml(giFormatOrdered(row.ordered_at)) + '</td>' +
+        '<td><button type="button" class="gi-scan-btn">Scan goods</button></td>';
+      tr.querySelector('button').addEventListener('click', () => openGoodsInOrderScan(id));
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    box.innerHTML = '';
+    box.appendChild(wrap);
+  }catch(e){
+    const msg = !e || e.message === 'Failed to fetch' ? 'Could not load orders.' : (e.message || 'Could not load orders.');
+    if(!e.silent) box.innerHTML = '<div class="empty-hint">' + escapeHtml(msg) + '</div>';
+  }
+}
+async function openGoodsInOrderScan(orderId){
+  const order = giScanOrders.find(row => Number(row.order_id) === Number(orderId));
+  if(!order || !order.supplier_name){ toast('Choose an order with a supplier name.'); return; }
+  goodsInFromGoodsIn = true;
+  const supplierName = String(order.supplier_name).trim();
+  const person = String(order.ordered_by || (portalSession && portalSession.name) || '').trim();
+  try{
+    const data = await apiGet('goods-in/sessions/?status=open');
+    const existing = (data.sessions || []).find(session =>
+      String(session.supplier_name || '').trim().toLowerCase() === supplierName.toLowerCase()
+    );
+    if(existing){
+      await resumeGoodsInSession(existing.session_id);
+      return;
+    }
+    const created = await apiPost('goods-in/sessions/', {
+      supplier_name: supplierName,
+      scanned_by: person || 'Goods In'
+    });
+    goodsInCurrentSession = {
+      session_id: created.session_id,
+      supplier_name: supplierName,
+      scanned_by: person || 'Goods In',
+      started_at: new Date().toISOString()
+    };
+    goodsInCurrentItems = [];
+    openScanGoodsSessionView();
+  }catch(e){
+    goodsInFromGoodsIn = false;
+    if(!e.silent) toast(e.message || 'Could not open the scan');
+  }
+}
 function openGoodsInSupplierPlaced(){ showView('view-goods-in-supplier'); }
 
 let giPlacedRange = '1w';
@@ -5947,16 +6092,51 @@ function setGoodsInOrderRange(range){
   loadGoodsInOrdersPlaced();
 }
 function setGoodsInOrderExpected(expected){
-  giPlacedExpected = giPlacedExpected === expected ? '' : expected;
+  giPlacedExpected = expected || '';
   loadGoodsInOrdersPlaced();
 }
 function syncGoodsInOrderFilters(){
-  document.querySelectorAll('[data-gi-range]').forEach(btn => {
-    btn.classList.toggle('on', btn.getAttribute('data-gi-range') === giPlacedRange);
-  });
-  document.querySelectorAll('[data-gi-expected]').forEach(btn => {
-    btn.classList.toggle('on', btn.getAttribute('data-gi-expected') === giPlacedExpected);
-  });
+  const range = document.getElementById('giRange');
+  const expected = document.getElementById('giExpected');
+  if(range) range.value = giPlacedRange;
+  if(expected) expected.value = giPlacedExpected;
+}
+function giToday(){
+  const d = new Date();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return d.getFullYear() + '-' + month + '-' + day;
+}
+function openGoodsInNewOrder(){
+  const panel = document.getElementById('giNewOrder');
+  document.getElementById('giNewSupplier').value = '';
+  document.getElementById('giNewDate').value = giToday();
+  document.getElementById('giNewPerson').value = (portalSession && portalSession.name) ? portalSession.name : '';
+  document.getElementById('giNewErr').textContent = '';
+  panel.style.display = 'flex';
+  document.getElementById('giNewSupplier').focus();
+}
+function closeGoodsInNewOrder(){
+  document.getElementById('giNewOrder').style.display = 'none';
+  document.getElementById('giNewErr').textContent = '';
+}
+async function saveGoodsInNewOrder(){
+  const err = document.getElementById('giNewErr');
+  const supplier = document.getElementById('giNewSupplier').value.trim();
+  const orderedOn = document.getElementById('giNewDate').value;
+  const person = document.getElementById('giNewPerson').value.trim();
+  err.textContent = '';
+  if(!supplier){ err.textContent = 'Enter a supplier name.'; return; }
+  if(!orderedOn){ err.textContent = 'Choose the date.'; return; }
+  if(!person){ err.textContent = 'Enter the person.'; return; }
+  try{
+    await apiPost('goodsin/placed-orders', { supplier_name: supplier, ordered_on: orderedOn, ordered_by: person });
+    closeGoodsInNewOrder();
+    toast('Order saved');
+    loadGoodsInOrdersPlaced();
+  }catch(e){
+    if(!e.silent) err.textContent = e.message || 'Could not save the order.';
+  }
 }
 function giFormatOrdered(value){
   const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
@@ -5985,20 +6165,22 @@ async function loadGoodsInOrdersPlaced(){
     wrap.className = 'gi-table-wrap';
     const table = document.createElement('table');
     table.className = 'gi-table';
-    table.innerHTML = '<thead><tr><th>Supplier</th><th>Ordered</th><th>Person</th><th>Expected on</th></tr></thead>';
+    table.innerHTML = '<thead><tr><th>Supplier</th><th>Ordered</th><th>Person</th><th>Expected on</th><th>Start scanning</th></tr></thead>';
     const tbody = document.createElement('tbody');
     orders.forEach(row => {
       const id = Number(row.order_id);
       if(!id) return;
       const tr = document.createElement('tr');
       const expected = /^\d{4}-\d{2}-\d{2}$/.test(String(row.expected_on || '')) ? String(row.expected_on) : '';
+      const scanning = String(row.start_scanning || '').trim().toUpperCase() === 'Y';
       tr.innerHTML =
         '<td>' + escapeHtml(row.supplier_name || '—') + '</td>' +
         '<td>' + escapeHtml(giFormatOrdered(row.ordered_at)) + '</td>' +
         '<td>' + escapeHtml(row.ordered_by || '—') + '</td>' +
-        '<td><input type="date" aria-label="Expected on" value="' + expected + '"></td>';
-      const input = tr.querySelector('input');
-      input.addEventListener('change', () => saveGoodsInExpected(id, input.value, input));
+        '<td><input type="date" class="gi-expected" aria-label="Expected on" value="' + expected + '"></td>' +
+        '<td><label class="gi-yes"><input type="checkbox" class="gi-scan"' + (scanning ? ' checked' : '') + '><span>Yes</span></label></td>';
+      tr.querySelector('.gi-expected').addEventListener('change', (e) => saveGoodsInExpected(id, e.target.value, e.target));
+      tr.querySelector('.gi-scan').addEventListener('change', (e) => saveGoodsInScanning(id, e.target.checked, e.target));
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
@@ -6009,6 +6191,17 @@ async function loadGoodsInOrdersPlaced(){
     if(load !== giOrdersLoad) return;
     const msg = !e || e.message === 'Failed to fetch' ? 'Could not load orders.' : (e.message || 'Could not load orders.');
     if(!e.silent) box.innerHTML = '<div class="empty-hint">' + escapeHtml(msg) + '</div>';
+  }
+}
+async function saveGoodsInScanning(id, on, input){
+  input.disabled = true;
+  try{
+    await apiPut('goodsin/placed-orders/' + encodeURIComponent(id) + '/scanning', { start_scanning: !!on });
+  }catch(e){
+    input.checked = !on;
+    if(!e.silent) toast(e.message || 'Could not save Start scanning');
+  }finally{
+    input.disabled = false;
   }
 }
 async function saveGoodsInExpected(id, value, input){
@@ -17869,6 +18062,7 @@ let goodsInPendingProduct = null; // { stockid, name, barcode, pack_size } — t
 let goodsInReturnToScanner = false; // true when the expiry modal was opened straight from a scan — reopen the scanner after Add so scanning continues without extra taps
 
 function openScanGoodsHub(){
+  goodsInFromGoodsIn = false;
   showView('view-scan-goods-hub');
   const countEl = document.getElementById('scanGoodsOpenCount');
   countEl.textContent = 'Checking…';
@@ -17880,6 +18074,7 @@ function openScanGoodsHub(){
 
 /* ---- Continue Existing Scan: list of open sessions ---- */
 async function openScanGoodsExistingList(){
+  goodsInFromGoodsIn = false;
   showView('view-scan-goods-existing');
   const box = document.getElementById('scanGoodsExistingList');
   box.innerHTML = '<div class="loading">Loading…</div>';
@@ -17972,6 +18167,7 @@ async function resumeGoodsInSession(sessionId){
 
 /* ---- New Supplier Goods In: pick supplier + name, then start ---- */
 function openNewGoodsInModal(){
+  goodsInFromGoodsIn = false;
   goodsInChosenSupplier = null;
   document.getElementById('goodsInSupplierSearch').value = '';
   document.getElementById('goodsInSupplierResults').innerHTML = '';
@@ -18034,8 +18230,24 @@ async function startNewGoodsInSession(){
 }
 
 /* ---- Active session: header, item list, scanning ---- */
+function applyScanGoodsCrumbs(){
+  const fromGoodsIn = goodsInFromGoodsIn;
+  const show = (id, on) => {
+    const el = document.getElementById(id);
+    if(el) el.style.display = on ? '' : 'none';
+  };
+  show('scanGoodsCrumbInvoices', !fromGoodsIn);
+  show('scanGoodsCrumbInvoicesSep', !fromGoodsIn);
+  show('scanGoodsCrumbHub', !fromGoodsIn);
+  show('scanGoodsCrumbHubSep', !fromGoodsIn);
+  show('scanGoodsCrumbGoodsIn', fromGoodsIn);
+  show('scanGoodsCrumbGoodsInSep', fromGoodsIn);
+  show('scanGoodsCrumbScan', fromGoodsIn);
+  show('scanGoodsCrumbScanSep', fromGoodsIn);
+}
 function openScanGoodsSessionView(){
   const s = goodsInCurrentSession;
+  applyScanGoodsCrumbs();
   document.getElementById('scanGoodsSessionCrumb').textContent = s.supplier_name;
   document.getElementById('scanGoodsSessionEyebrow').textContent = 'Receive';
   document.getElementById('scanGoodsSessionTitle').textContent = s.supplier_name;
@@ -18358,7 +18570,12 @@ async function finishScanGoodsSession(){
   try{
     await apiPost('goods-in/sessions/' + goodsInCurrentSession.session_id + '/complete/', {});
     toast('Scan finished — expiry dates are saved permanently.');
-    openScanGoodsHub();
+    if(goodsInFromGoodsIn){
+      goodsInFromGoodsIn = false;
+      openGoodsInScanList();
+    }else{
+      openScanGoodsHub();
+    }
   }catch(e){
     toast('Could not finish scan');
     console.error(e);
