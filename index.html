@@ -6,6 +6,16 @@
 <link rel="canonical" href="home.html">
 <meta name="robots" content="noindex">
 <title>Hallan Cash &amp; Carry</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0e1e33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hallan">
+<link rel="apple-touch-icon" href="/assets/icon-192.png">
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js');
+}
+</script>
 <script>location.replace('home.html');</script>
 </head>
 <body>
