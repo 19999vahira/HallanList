@@ -1863,15 +1863,16 @@
         <label>Description<input type="text" id="giNewDescription" autocomplete="off" onchange="giNewFormatName()"></label>
         <label>Barcode<input type="text" id="giNewBarcode" inputmode="numeric" autocomplete="off"></label>
         <label>Size<input type="text" id="giNewSize" autocomplete="off"></label>
-        <label>Department<select id="giNewDept"></select></label>
+        <label>Department<select id="giNewDept" onchange="giNewPaintMargin()"></select></label>
         <label>VAT rate<select id="giNewVat" onchange="giNewOnVat()"><option>Zero Rate</option><option>Standard Rate</option></select></label>
-        <label>Supplier<select id="giNewSupplier"></select></label>
+        <label>Supplier<select id="giNewItemSupplier"></select></label>
         <label>Catalogue no<input type="text" id="giNewCatalogue" autocomplete="off"></label>
         <label>Pack size<input type="number" id="giNewPack" min="0" step="any" value="1" oninput="giNewOnCost('size')"></label>
         <label>Item cost<input type="number" id="giNewCost" min="0" step="0.01" oninput="giNewOnCost('pack')"></label>
         <label>Cost for one<input type="number" id="giNewUnit" min="0" step="0.0001" oninput="giNewOnCost('unit')"></label>
         <label>Item cost inc VAT<input type="number" id="giNewCostInc" min="0" step="0.01" oninput="giNewOnCost('inc')"></label>
-        <label>Retail price<input type="number" id="giNewRetail" min="0" step="0.01"></label>
+        <label>Retail price<input type="number" id="giNewRetail" min="0" step="0.01" oninput="giNewPaintMargin()"></label>
+        <label>Margin<input type="text" id="giNewMargin" readonly tabindex="-1" value="—"></label>
         <label>Manufacturer<input type="text" id="giNewManufacturer" autocomplete="off"></label>
       </div>
     </div>
@@ -7071,6 +7072,7 @@ function giNewLinkCosts(from){
     const net = inc == null ? null : Math.round((inc / (1 + vat)) * 100) / 100;
     giNewWrite('giNewCost', net, 2);
     giNewWrite('giNewUnit', net == null || !(pack > 0) ? null : net / pack, 4);
+    giNewPaintMargin();
     return;
   }
   if(from === 'unit'){
@@ -7078,11 +7080,13 @@ function giNewLinkCosts(from){
     const net = unit == null || !(pack > 0) ? null : Math.round(unit * pack * 100) / 100;
     giNewWrite('giNewCost', net, 2);
     giNewWrite('giNewCostInc', net == null ? null : Math.round(net * (1 + vat) * 100) / 100, 2);
+    giNewPaintMargin();
     return;
   }
   const net = giNewRead('giNewCost');
   giNewWrite('giNewUnit', net == null || !(pack > 0) ? null : net / pack, 4);
   giNewWrite('giNewCostInc', net == null ? null : Math.round(net * (1 + vat) * 100) / 100, 2);
+  giNewPaintMargin();
 }
 function giNewOnCost(from){
   if(from === 'pack' || from === 'unit') giNewCostDriver = from;
@@ -7097,8 +7101,28 @@ function giNewFormatName(){
   const el = document.getElementById('giNewDescription');
   if(el) el.value = giFormatItemName(el.value);
 }
+let giNewMinMargin = {};
+function giNewPaintMargin(){
+  const el = document.getElementById('giNewMargin');
+  if(!el) return;
+  const retail = giNewRead('giNewRetail');
+  const unit = giNewRead('giNewUnit');
+  if(retail == null || !(retail > 0) || unit == null){
+    el.value = '—';
+    el.style.color = '';
+    el.style.fontWeight = '';
+    return;
+  }
+  const margin = (retail - unit) / retail * 100;
+  el.value = margin.toFixed(1) + '%';
+  const dept = ((document.getElementById('giNewDept') || {}).value || '').trim().toUpperCase();
+  const floor = Number.isFinite(giNewMinMargin[dept]) ? giNewMinMargin[dept] : 38;
+  const below = margin < floor;
+  el.style.color = below ? 'var(--danger)' : '';
+  el.style.fontWeight = below ? '700' : '';
+}
 function giNewSelectSupplier(name){
-  const sel = document.getElementById('giNewSupplier');
+  const sel = document.getElementById('giNewItemSupplier');
   if(!sel) return;
   const want = String(name || '').trim().toUpperCase();
   let match = '';
@@ -7133,6 +7157,7 @@ function giNewClear(){
   if(dept) dept.value = '';
   giNewCostDriver = 'pack';
   giNewSelectSupplier(giInvoiceSession && giInvoiceSession.supplier_name);
+  giNewPaintMargin();
 }
 async function giNewFillLookups(){
   if(giNewLookupsReady){
@@ -7144,7 +7169,11 @@ async function giNewFillLookups(){
     apiGet('goodsin/suppliers')
   ]);
   const deptSel = document.getElementById('giNewDept');
-  const supSel = document.getElementById('giNewSupplier');
+  const supSel = document.getElementById('giNewItemSupplier');
+  giNewMinMargin = {};
+  (depts.departments || []).forEach(row => {
+    giNewMinMargin[String(row.name || '').trim().toUpperCase()] = Number(row.min_margin_pct == null ? 38 : row.min_margin_pct);
+  });
   if(deptSel){
     deptSel.innerHTML = '<option value="">Choose a department</option>' +
       (depts.departments || []).map(row => '<option value="' + escapeHtml(row.name) + '">' + escapeHtml(row.name) + '</option>').join('');
@@ -7175,7 +7204,7 @@ async function giNewSave(){
     size: (document.getElementById('giNewSize') || {}).value || '',
     department: (document.getElementById('giNewDept') || {}).value || '',
     vat: (document.getElementById('giNewVat') || {}).value || '',
-    supplier: (document.getElementById('giNewSupplier') || {}).value || '',
+    supplier: (document.getElementById('giNewItemSupplier') || {}).value || '',
     catalogue_no: (document.getElementById('giNewCatalogue') || {}).value || '',
     pack_size: giNewRead('giNewPack'),
     cost_net: giNewRead('giNewCost'),
