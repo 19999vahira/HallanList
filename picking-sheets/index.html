@@ -205,6 +205,16 @@
   }
   button.gi-redcard.gi-done{background:#d8f3df;border-color:#8fcea0;color:#145c32;}
   button.gi-redcard.gi-done:hover{background:#c6ebcf;border-color:#6fbf86;}
+  h2.gi-supplier-total{cursor:pointer;display:inline-block;text-decoration:underline;text-underline-offset:3px;}
+  .gi-total-strip{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0 0;font-size:14px;font-weight:700;}
+  .gi-total-entry{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;font-weight:700;}
+  .gi-total-entry[hidden]{display:none;}
+  .gi-total-entry input{font-size:14px;font-weight:700;padding:6px 8px;width:140px;border:1px solid var(--line);border-radius:6px;}
+  .gi-new-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;}
+  .gi-new-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;}
+  .gi-new-grid input,.gi-new-grid select{font-size:13px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;}
+  .gi-new-group{margin:0 0 18px;}
+  .gi-new-group h3{margin:0 0 8px;font-size:15px;}
   button.gi-block{
     display:block;width:100%;max-width:460px;text-align:left;margin:0 0 10px;padding:14px 16px;
     border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-family:inherit;
@@ -1786,6 +1796,7 @@
     </div>
     <div class="gi-redgrid">
       <button type="button" class="gi-redcard" id="giInvoicingCard" onclick="openGoodsInInvoicing()">Invoicing</button>
+      <button type="button" class="gi-redcard" id="giNewItemsCard" onclick="openGoodsInNewItems()">New items</button>
       <button type="button" class="gi-redcard" id="giPriceCard" onclick="openGoodsInPriceChanges()">Price changes</button>
       <button type="button" class="gi-redcard" id="giQtyCard" onclick="openGoodsInQuantity()">Quantity update</button>
       <button type="button" class="gi-redcard" id="giFrontCard" onclick="openGoodsInFrontSheet()">Front sheet</button>
@@ -1803,17 +1814,90 @@
     </div>
     <div class="hero">
       <div class="eyebrow">Goods In</div>
-      <h2 id="giInvoicingTitle">Invoicing</h2>
-      <p>Name, barcode, and quantity come from the scan. Change a cost and it saves itself.</p>
+      <h2 id="giInvoicingTitle" class="gi-supplier-total" role="button" tabindex="0" onclick="giInvoiceFocusTotal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();giInvoiceFocusTotal();}">Invoicing</h2>
+      <p>Name, barcode, and quantity come from the scan. Change a cost and it saves itself. Click the supplier name to enter the invoice total.</p>
+      <div class="gi-total-strip">
+        <span>Actual total <strong id="giActualTotal">—</strong></span>
+        <span>Total now <strong id="giNowTotal">—</strong></span>
+        <span>Difference <strong id="giDiffTotal">—</strong></span>
+      </div>
+      <div id="giInvoiceTotalEntry" class="gi-total-entry" hidden>
+        <label for="giInvoiceTotalInput">Invoice total</label>
+        <input id="giInvoiceTotalInput" type="number" step="0.01" inputmode="decimal" onchange="giInvoiceSaveTotal()">
+      </div>
     </div>
     <div class="actionbar">
       <span></span>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
+        <button class="btn-ghost" onclick="openGoodsInNewItem()">New item</button>
         <button class="btn-amber" onclick="finishGoodsInInvoicing()">Finished</button>
       </div>
     </div>
     <div id="giInvoicingBox"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div id="view-goods-in-new-item" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceList()">Invoices</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceStages()">Stages</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoicing()">Invoicing</button><span class="sep">/</span>
+      <span class="current">New item</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2>New item</h2>
+      <p>Supplier starts as this delivery. Item cost and cost for one follow the pack size. The name is capitalised, and g, kg, ml, and l stay small.</p>
+    </div>
+    <div class="actionbar">
+      <span></span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn-ghost" onclick="openGoodsInInvoicing()">Back to invoicing</button>
+        <button class="btn-amber" onclick="giNewSave()">Save item</button>
+      </div>
+    </div>
+    <div class="lbl-panel" style="max-width:920px;">
+      <div class="gi-new-grid">
+        <label>Description<input type="text" id="giNewDescription" autocomplete="off" onchange="giNewFormatName()"></label>
+        <label>Barcode<input type="text" id="giNewBarcode" inputmode="numeric" autocomplete="off"></label>
+        <label>Size<input type="text" id="giNewSize" autocomplete="off"></label>
+        <label>Department<select id="giNewDept"></select></label>
+        <label>VAT rate<select id="giNewVat" onchange="giNewOnVat()"><option>Zero Rate</option><option>Standard Rate</option></select></label>
+        <label>Supplier<select id="giNewSupplier"></select></label>
+        <label>Catalogue no<input type="text" id="giNewCatalogue" autocomplete="off"></label>
+        <label>Pack size<input type="number" id="giNewPack" min="0" step="any" value="1" oninput="giNewOnCost('size')"></label>
+        <label>Item cost<input type="number" id="giNewCost" min="0" step="0.01" oninput="giNewOnCost('pack')"></label>
+        <label>Cost for one<input type="number" id="giNewUnit" min="0" step="0.0001" oninput="giNewOnCost('unit')"></label>
+        <label>Item cost inc VAT<input type="number" id="giNewCostInc" min="0" step="0.01" oninput="giNewOnCost('inc')"></label>
+        <label>Retail price<input type="number" id="giNewRetail" min="0" step="0.01"></label>
+        <label>Manufacturer<input type="text" id="giNewManufacturer" autocomplete="off"></label>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-goods-in-new-items" class="view gi-screen">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openGoodsIn()">Goods In</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceList()">Invoices</button><span class="sep">/</span>
+      <button onclick="openGoodsInInvoiceStages()">Stages</button><span class="sep">/</span>
+      <span class="current">New items</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Goods In</div>
+      <h2 id="giNewItemsTitle">New items</h2>
+      <p>Items created for this delivery, split into VAT and non-VAT. Each side can be sent to Vector.</p>
+    </div>
+    <div class="actionbar">
+      <span></span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
+        <button class="btn-amber" onclick="finishGoodsInNewItems()">Finished</button>
+      </div>
+    </div>
+    <div id="giNewItemsBox"><div class="loading">Loading…</div></div>
   </div>
 
   <div id="view-goods-in-price-changes" class="view gi-screen">
@@ -6726,11 +6810,13 @@ function giInvoicePaintStages(){
   if(label) label.textContent = name;
   if(title) title.textContent = name;
   const invoicing = document.getElementById('giInvoicingCard');
+  const created = document.getElementById('giNewItemsCard');
   const price = document.getElementById('giPriceCard');
   const qty = document.getElementById('giQtyCard');
   const front = document.getElementById('giFrontCard');
   const disc = document.getElementById('giDiscCard');
   if(invoicing) invoicing.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.invoicing_done === 'Y');
+  if(created) created.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.new_items_done === 'Y');
   if(price) price.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.price_done === 'Y');
   if(qty) qty.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.qty_done === 'Y');
   if(front) front.classList.toggle('gi-done', giInvoiceSession && giInvoiceSession.front_done === 'Y');
@@ -6754,10 +6840,65 @@ function giInvoiceNumText(value, digits){
 function giInvoiceInputValue(value){
   return value == null || value === '' ? '' : value;
 }
+function giMoney(value){
+  if(value == null || value === '' || Number.isNaN(Number(value))) return '—';
+  return '£' + Number(value).toFixed(2);
+}
+function giInvoiceNowTotal(){
+  let sum = 0;
+  let any = false;
+  giInvoiceLines.forEach(line => {
+    const total = giInvoiceTotalCost(line);
+    if(total == null) return;
+    any = true;
+    sum += Number(total);
+  });
+  return any ? Math.round(sum * 100) / 100 : null;
+}
+function giInvoicePaintSummary(){
+  const actualRaw = giInvoiceSession ? giInvoiceSession.invoice_total : null;
+  const actual = actualRaw == null || actualRaw === '' ? null : Number(actualRaw);
+  const now = giInvoiceNowTotal();
+  const diff = actual == null || now == null ? null : Math.round((actual - now) * 100) / 100;
+  const actualEl = document.getElementById('giActualTotal');
+  const nowEl = document.getElementById('giNowTotal');
+  const diffEl = document.getElementById('giDiffTotal');
+  if(actualEl) actualEl.textContent = giMoney(actual);
+  if(nowEl) nowEl.textContent = giMoney(now);
+  if(diffEl) diffEl.textContent = giMoney(diff);
+}
+function giInvoiceFocusTotal(){
+  const entry = document.getElementById('giInvoiceTotalEntry');
+  const input = document.getElementById('giInvoiceTotalInput');
+  if(entry) entry.hidden = false;
+  if(!input) return;
+  const current = giInvoiceSession ? giInvoiceSession.invoice_total : null;
+  if(document.activeElement !== input) input.value = current == null || current === '' ? '' : current;
+  input.focus();
+  input.select();
+}
+async function giInvoiceSaveTotal(){
+  const input = document.getElementById('giInvoiceTotalInput');
+  if(!input || !giInvoiceSession) return;
+  const raw = String(input.value).trim();
+  const total = raw === '' ? null : Number(raw);
+  if(raw !== '' && (!Number.isFinite(total) || total < 0)){
+    toast('Use a number that is zero or more.');
+    return;
+  }
+  try{
+    await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-total', { total });
+    giInvoiceSession.invoice_total = total;
+    giInvoicePaintSummary();
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not save the invoice total');
+  }
+}
 function renderGoodsInInvoicing(){
   const box = document.getElementById('giInvoicingBox');
   const title = document.getElementById('giInvoicingTitle');
   if(title) title.textContent = (giInvoiceSession && giInvoiceSession.supplier_name) || 'Invoicing';
+  giInvoicePaintSummary();
   if(!box) return;
   if(!giInvoiceLines.length){
     box.innerHTML = '<div class="empty-hint">This scan has no items.</div>';
@@ -6816,6 +6957,7 @@ function giInvoiceRefreshDerived(line){
   if(boxInput) boxInput.value = line.box_price == null ? '' : line.box_price;
   if(totalQty) totalQty.textContent = giInvoiceNumText(giInvoiceTotalQty(line), null);
   if(totalCost) totalCost.textContent = giInvoiceNumText(giInvoiceTotalCost(line), 2);
+  giInvoicePaintSummary();
   giInvoicePaintMargin(marginCell, line);
   giInvoicePaintMargin(document.getElementById('giPriceMargin-' + id), line);
 }
@@ -6891,6 +7033,219 @@ async function finishGoodsInInvoicing(){
     openGoodsInInvoiceStages(giInvoiceSession.session_id);
   }catch(e){
     if(!e.silent) toast(e.message || 'Could not finish invoicing');
+  }
+}
+function giFormatItemName(raw){
+  return String(raw || '').trim().replace(/\s+/g, ' ').split(' ').filter(Boolean).map(word => {
+    const sized = word.match(/^(\d+(?:\.\d+)?)(g|kg|ml|l)$/i);
+    if(sized) return sized[1] + sized[2].toLowerCase();
+    if(/^(g|kg|ml|l)$/i.test(word)) return word.toLowerCase();
+    return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  }).join(' ');
+}
+let giNewLookupsReady = false;
+let giNewCostDriver = 'pack';
+let giNewItems = [];
+function giNewRead(id){
+  const el = document.getElementById(id);
+  if(!el || el.value === '') return null;
+  const n = Number(el.value);
+  return Number.isFinite(n) ? n : null;
+}
+function giNewWrite(id, n, digits){
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(n == null || !Number.isFinite(n)){ el.value = ''; return; }
+  const rounded = Math.round(n * (10 ** digits)) / (10 ** digits);
+  el.value = String(rounded);
+}
+function giNewVatFactor(){
+  const vat = document.getElementById('giNewVat');
+  return vat && vat.value === 'Standard Rate' ? 0.2 : 0;
+}
+function giNewLinkCosts(from){
+  const pack = giNewRead('giNewPack');
+  const vat = giNewVatFactor();
+  if(from === 'inc'){
+    const inc = giNewRead('giNewCostInc');
+    const net = inc == null ? null : Math.round((inc / (1 + vat)) * 100) / 100;
+    giNewWrite('giNewCost', net, 2);
+    giNewWrite('giNewUnit', net == null || !(pack > 0) ? null : net / pack, 4);
+    return;
+  }
+  if(from === 'unit'){
+    const unit = giNewRead('giNewUnit');
+    const net = unit == null || !(pack > 0) ? null : Math.round(unit * pack * 100) / 100;
+    giNewWrite('giNewCost', net, 2);
+    giNewWrite('giNewCostInc', net == null ? null : Math.round(net * (1 + vat) * 100) / 100, 2);
+    return;
+  }
+  const net = giNewRead('giNewCost');
+  giNewWrite('giNewUnit', net == null || !(pack > 0) ? null : net / pack, 4);
+  giNewWrite('giNewCostInc', net == null ? null : Math.round(net * (1 + vat) * 100) / 100, 2);
+}
+function giNewOnCost(from){
+  if(from === 'pack' || from === 'unit') giNewCostDriver = from;
+  if(from === 'inc') giNewCostDriver = 'pack';
+  if(from === 'size') from = giNewCostDriver === 'unit' ? 'unit' : 'pack';
+  giNewLinkCosts(from);
+}
+function giNewOnVat(){
+  giNewLinkCosts(giNewCostDriver === 'unit' ? 'unit' : 'pack');
+}
+function giNewFormatName(){
+  const el = document.getElementById('giNewDescription');
+  if(el) el.value = giFormatItemName(el.value);
+}
+function giNewSelectSupplier(name){
+  const sel = document.getElementById('giNewSupplier');
+  if(!sel) return;
+  const want = String(name || '').trim().toUpperCase();
+  let match = '';
+  Array.from(sel.options).forEach(opt => {
+    if(!match && opt.value.trim().toUpperCase() === want) match = opt.value;
+  });
+  if(!match && want.length >= 3){
+    Array.from(sel.options).forEach(opt => {
+      const value = opt.value.trim().toUpperCase();
+      if(!match && value.length >= 3 && (value.startsWith(want) || want.startsWith(value))) match = opt.value;
+    });
+  }
+  if(!match && want){
+    const extra = document.createElement('option');
+    extra.value = String(name).trim();
+    extra.textContent = String(name).trim();
+    sel.appendChild(extra);
+    match = extra.value;
+  }
+  sel.value = match;
+}
+function giNewClear(){
+  ['giNewDescription', 'giNewBarcode', 'giNewSize', 'giNewCatalogue', 'giNewCost', 'giNewUnit', 'giNewCostInc', 'giNewRetail', 'giNewManufacturer'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = '';
+  });
+  const pack = document.getElementById('giNewPack');
+  if(pack) pack.value = '1';
+  const vat = document.getElementById('giNewVat');
+  if(vat) vat.value = 'Zero Rate';
+  const dept = document.getElementById('giNewDept');
+  if(dept) dept.value = '';
+  giNewCostDriver = 'pack';
+  giNewSelectSupplier(giInvoiceSession && giInvoiceSession.supplier_name);
+}
+async function giNewFillLookups(){
+  if(giNewLookupsReady){
+    giNewSelectSupplier(giInvoiceSession && giInvoiceSession.supplier_name);
+    return;
+  }
+  const [depts, supps] = await Promise.all([
+    apiGet('departments/margins/'),
+    apiGet('goodsin/suppliers')
+  ]);
+  const deptSel = document.getElementById('giNewDept');
+  const supSel = document.getElementById('giNewSupplier');
+  if(deptSel){
+    deptSel.innerHTML = '<option value="">Choose a department</option>' +
+      (depts.departments || []).map(row => '<option value="' + escapeHtml(row.name) + '">' + escapeHtml(row.name) + '</option>').join('');
+  }
+  if(supSel){
+    supSel.innerHTML = '<option value="">Choose a supplier</option>' +
+      (supps.suppliers || []).map(row => '<option value="' + escapeHtml(row.name) + '">' + escapeHtml(row.name) + '</option>').join('');
+  }
+  giNewLookupsReady = true;
+  giNewSelectSupplier(giInvoiceSession && giInvoiceSession.supplier_name);
+}
+async function openGoodsInNewItem(){
+  if(!giInvoiceSession){ openGoodsInInvoiceList(); return; }
+  showView('view-goods-in-new-item');
+  try{
+    await giNewFillLookups();
+    giNewClear();
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not load departments');
+  }
+}
+async function giNewSave(){
+  if(!giInvoiceSession) return;
+  giNewFormatName();
+  const body = {
+    description: (document.getElementById('giNewDescription') || {}).value || '',
+    barcode: (document.getElementById('giNewBarcode') || {}).value || '',
+    size: (document.getElementById('giNewSize') || {}).value || '',
+    department: (document.getElementById('giNewDept') || {}).value || '',
+    vat: (document.getElementById('giNewVat') || {}).value || '',
+    supplier: (document.getElementById('giNewSupplier') || {}).value || '',
+    catalogue_no: (document.getElementById('giNewCatalogue') || {}).value || '',
+    pack_size: giNewRead('giNewPack'),
+    cost_net: giNewRead('giNewCost'),
+    unit_cost: giNewRead('giNewUnit'),
+    cost_inc: giNewRead('giNewCostInc'),
+    retail_price: giNewRead('giNewRetail'),
+    manufacturer: (document.getElementById('giNewManufacturer') || {}).value || ''
+  };
+  try{
+    const saved = await apiPost('goodsin/sessions/' + giInvoiceSession.session_id + '/new-items', body);
+    const name = saved && saved.item ? saved.item.description : body.description;
+    toast(name + ' saved');
+    giNewClear();
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not save that item');
+  }
+}
+function giNewMoney(value){
+  return value == null || value === '' ? '—' : Number(value).toFixed(2);
+}
+function giNewGroupHtml(title, items, group){
+  const upload = items.length
+    ? '<button class="btn-ghost" onclick="giNewUpload(\'' + group + '\')">Upload to Vector</button>'
+    : '';
+  const body = items.length
+    ? '<div class="gi-table-wrap"><table class="gi-table"><thead><tr><th>Name</th><th>Barcode</th><th>Department</th><th>Pack</th><th>Item cost</th><th>Cost for one</th><th>Retail</th></tr></thead><tbody>' +
+      items.map(item => '<tr><td>' + escapeHtml(item.description || '—') + '</td><td>' + escapeHtml(item.barcode || '—') + '</td><td>' + escapeHtml(item.department || '—') + '</td><td>' + escapeHtml(item.pack_size == null ? '—' : String(item.pack_size)) + '</td><td>' + giNewMoney(item.cost_net) + '</td><td>' + giNewMoney(item.unit_cost) + '</td><td>' + giNewMoney(item.retail_price) + '</td></tr>').join('') +
+      '</tbody></table></div>'
+    : '<div class="empty-hint">None yet.</div>';
+  return '<section class="gi-new-group"><h3>' + title + '</h3>' + upload + body + '</section>';
+}
+function renderGoodsInNewItems(){
+  const box = document.getElementById('giNewItemsBox');
+  const title = document.getElementById('giNewItemsTitle');
+  if(title) title.textContent = (giInvoiceSession && giInvoiceSession.supplier_name) || 'New items';
+  if(!box) return;
+  const vat = giNewItems.filter(item => item.vat === 'Standard Rate');
+  const zero = giNewItems.filter(item => item.vat !== 'Standard Rate');
+  box.innerHTML = giNewGroupHtml('VAT', vat, 'vat') + giNewGroupHtml('Non-VAT', zero, 'zero');
+}
+async function openGoodsInNewItems(){
+  if(!giInvoiceSession){ openGoodsInInvoiceList(); return; }
+  showView('view-goods-in-new-items');
+  const box = document.getElementById('giNewItemsBox');
+  if(box) box.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const data = await apiGet('goodsin/sessions/' + giInvoiceSession.session_id + '/new-items');
+    giNewItems = data.items || [];
+    renderGoodsInNewItems();
+  }catch(e){
+    if(box && !e.silent) box.innerHTML = '<div class="empty-hint">' + escapeHtml(e.message || 'Could not load new items.') + '</div>';
+  }
+}
+async function giNewUpload(group){
+  if(!giInvoiceSession) return;
+  try{
+    const res = await apiPost('goodsin/sessions/' + giInvoiceSession.session_id + '/new-items/upload', { group });
+    if(res && res.queue_id) trackVectorImportStatus(res.queue_id, group === 'vat' ? 'GINEW_VAT' : 'GINEW_ZERO');
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not send those items');
+  }
+}
+async function finishGoodsInNewItems(){
+  if(!giInvoiceSession) return;
+  try{
+    await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'newitems' });
+    giInvoiceSession.new_items_done = 'Y';
+    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not finish new items');
   }
 }
 function renderGoodsInPriceChanges(){
@@ -23738,6 +24093,24 @@ const VIMPORT_STATUS_TEXT = {
     sending_title: 'Sending to the till...',
     sending_msg: 'This raises a goods receipt in Vector — usually takes a few minutes.'
   },
+  GINEW_VAT: {
+    QUEUED: 'Waiting for the till to pick this up...',
+    PULLED: 'Received by the till...',
+    IMPORTING: 'Adding the VAT items in Vector...',
+    done_title: 'VAT items sent',
+    done_msg: 'The VAT items have been sent to Vector as new stock.',
+    sending_title: 'Sending VAT items...',
+    sending_msg: 'This adds the VAT items in Vector and chooses Standard Rate.'
+  },
+  GINEW_ZERO: {
+    QUEUED: 'Waiting for the till to pick this up...',
+    PULLED: 'Received by the till...',
+    IMPORTING: 'Adding the non-VAT items in Vector...',
+    done_title: 'Non-VAT items sent',
+    done_msg: 'The non-VAT items have been sent to Vector as new stock.',
+    sending_title: 'Sending non-VAT items...',
+    sending_msg: 'This adds the non-VAT items in Vector and chooses Zero Rate.'
+  },
   NEWITEM: {
     QUEUED: 'Waiting for the till to pick this up...',
     PULLED: 'Received by the till...',
@@ -23804,7 +24177,6 @@ function trackVectorImportStatus(queueId, importType){
       title.textContent = copy.done_title;
       msg.textContent = status.status_message || copy.done_msg;
       vimportSetSteps('COMPLETED', false);
-      setTimeout(()=>{ if(modalWrap.classList.contains('state-done')) dismissVectorImportBanner(); }, 6000);
       return;
     }
     if(status.status === 'FAILED'){
@@ -28125,6 +28497,7 @@ async function lblQueuePrint(key){
 document.querySelectorAll('.modal-backdrop').forEach(b=>{
   b.addEventListener('click', e=>{
     if(e.target !== b) return;
+    if(b.id === 'modalVectorImport') return;
     if(b.id === 'modalScanner'){ closeScanner(); } else { b.classList.remove('active'); }
   });
 });
