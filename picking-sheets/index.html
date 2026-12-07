@@ -207,9 +207,13 @@
   button.gi-redcard.gi-done:hover{background:#c6ebcf;border-color:#6fbf86;}
   h2.gi-supplier-total{cursor:pointer;display:inline-block;text-decoration:underline;text-underline-offset:3px;}
   .gi-total-strip{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0 0;font-size:14px;font-weight:700;}
-  .gi-total-entry{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;font-weight:700;}
-  .gi-total-entry[hidden]{display:none;}
-  .gi-total-entry input{font-size:14px;font-weight:700;padding:6px 8px;width:140px;border:1px solid var(--line);border-radius:6px;}
+  .gi-total-entry{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;}
+  .gi-total-entry input{font-size:14px;font-weight:700;padding:6px 8px;width:120px;border:1px solid var(--line);border-radius:6px;}
+  table.gi-invoice th button.gi-sort{
+    background:none;border:none;padding:0;margin:0;font:inherit;font-weight:600;letter-spacing:.3px;
+    text-transform:uppercase;color:inherit;cursor:pointer;text-align:left;
+  }
+  table.gi-invoice th button.gi-sort:hover{color:var(--navy,#1d4b8f);}
   .gi-new-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;}
   .gi-new-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;}
   .gi-new-grid input,.gi-new-grid select{font-size:13px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;}
@@ -1815,15 +1819,13 @@
     <div class="hero">
       <div class="eyebrow">Goods In</div>
       <h2 id="giInvoicingTitle" class="gi-supplier-total" role="button" tabindex="0" onclick="giInvoiceFocusTotal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();giInvoiceFocusTotal();}">Invoicing</h2>
-      <p>Name, barcode, and quantity come from the scan. Change a cost and it saves itself. Click the supplier name to enter the invoice total.</p>
+      <p>Name, barcode, and quantity come from the scan. Change a cost and it saves itself. Type the invoice total next to Actual total, or click the supplier name.</p>
       <div class="gi-total-strip">
-        <span>Actual total <strong id="giActualTotal">—</strong></span>
+        <label class="gi-total-entry">Actual total
+          <input id="giInvoiceTotalInput" type="number" step="0.01" inputmode="decimal" placeholder="Enter total" onchange="giInvoiceSaveTotal()">
+        </label>
         <span>Total now <strong id="giNowTotal">—</strong></span>
         <span>Difference <strong id="giDiffTotal">—</strong></span>
-      </div>
-      <div id="giInvoiceTotalEntry" class="gi-total-entry" hidden>
-        <label for="giInvoiceTotalInput">Invoice total</label>
-        <input id="giInvoiceTotalInput" type="number" step="0.01" inputmode="decimal" onchange="giInvoiceSaveTotal()">
       </div>
     </div>
     <div class="actionbar">
@@ -6722,6 +6724,7 @@ async function refreshGoodsInInvoiceOrb(){
 let giInvoiceSessions = [];
 let giInvoiceSession = null;
 let giInvoiceLines = [];
+let giInvoiceSort = { key: '', dir: 1 };
 const giInvoiceDirty = new Set();
 let giInvoiceTimer = null;
 
@@ -6802,6 +6805,7 @@ async function giInvoiceLoad(sessionId){
   const data = await apiGet('goodsin/sessions/' + sessionId + '/invoice');
   giInvoiceSession = data.session;
   giInvoiceLines = data.lines || [];
+  giInvoiceSort = { key: '', dir: 1 };
   return data;
 }
 function giInvoicePaintStages(){
@@ -6861,20 +6865,55 @@ function giInvoicePaintSummary(){
   const actual = actualRaw == null || actualRaw === '' ? null : Number(actualRaw);
   const now = giInvoiceNowTotal();
   const diff = actual == null || now == null ? null : Math.round((actual - now) * 100) / 100;
-  const actualEl = document.getElementById('giActualTotal');
   const nowEl = document.getElementById('giNowTotal');
   const diffEl = document.getElementById('giDiffTotal');
-  if(actualEl) actualEl.textContent = giMoney(actual);
+  const input = document.getElementById('giInvoiceTotalInput');
+  if(input && document.activeElement !== input) input.value = actual == null ? '' : actual;
   if(nowEl) nowEl.textContent = giMoney(now);
   if(diffEl) diffEl.textContent = giMoney(diff);
 }
+function giInvoiceSortValue(line, key){
+  if(key === 'name' || key === 'description') return line.item_name || '';
+  if(key === 'barcode') return line.barcode || '';
+  if(key === 'qty_box') return line.qty_box;
+  if(key === 'qty_per_box') return line.qty_per_box;
+  if(key === 'box_price') return line.box_price;
+  if(key === 'cost') return giInvoiceCost(line);
+  if(key === 'retail') return line.retail_price;
+  if(key === 'total_qty') return giInvoiceTotalQty(line);
+  if(key === 'total_cost') return giInvoiceTotalCost(line);
+  if(key === 'margin') return giInvoiceMargin(line);
+  if(key === 'pack') return line.pack_size_previous;
+  if(key === 'previous') return line.previous_cost;
+  return '';
+}
+function giInvoiceSortBy(key){
+  if(giInvoiceSort.key === key) giInvoiceSort.dir *= -1;
+  else giInvoiceSort = { key: key, dir: 1 };
+  const dir = giInvoiceSort.dir;
+  giInvoiceLines.sort((a, b) => {
+    const av = giInvoiceSortValue(a, key);
+    const bv = giInvoiceSortValue(b, key);
+    const aEmpty = av == null || av === '' || (typeof av === 'number' && Number.isNaN(av));
+    const bEmpty = bv == null || bv === '' || (typeof bv === 'number' && Number.isNaN(bv));
+    if(aEmpty && bEmpty) return 0;
+    if(aEmpty) return 1;
+    if(bEmpty) return -1;
+    if(typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
+    return String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' }) * dir;
+  });
+  renderGoodsInInvoicing();
+}
 function giInvoiceFocusTotal(){
-  const entry = document.getElementById('giInvoiceTotalEntry');
   const input = document.getElementById('giInvoiceTotalInput');
-  if(entry) entry.hidden = false;
   if(!input) return;
-  const current = giInvoiceSession ? giInvoiceSession.invoice_total : null;
-  if(document.activeElement !== input) input.value = current == null || current === '' ? '' : current;
+  const current = input.value;
+  let raw = null;
+  try { raw = window.prompt('Invoice total', current); } catch(e) { raw = null; }
+  if(raw !== null){
+    input.value = raw;
+    giInvoiceSaveTotal();
+  }
   input.focus();
   input.select();
 }
@@ -6909,11 +6948,36 @@ function renderGoodsInInvoicing(){
   wrap.className = 'gi-table-wrap';
   const table = document.createElement('table');
   table.className = 'gi-table gi-invoice';
-  table.innerHTML = '<thead><tr>' +
-    '<th>Name as per Invoice</th><th>Description as per Vector</th><th>Barcode</th>' +
-    '<th>Qty as Box</th><th>Qty per Box</th><th>Box Price</th><th>Cost / Unit</th>' +
-    '<th>Retail Price</th><th>Total Qty</th><th>Total Cost</th><th>Margin</th>' +
-    '<th>Pack Size (Prev)</th><th>Previous Cost</th></tr></thead>';
+  const columns = [
+    ['name', 'Name as per Invoice'],
+    ['description', 'Description as per Vector'],
+    ['barcode', 'Barcode'],
+    ['qty_box', 'Qty as Box'],
+    ['qty_per_box', 'Qty per Box'],
+    ['box_price', 'Box Price'],
+    ['cost', 'Cost / Unit'],
+    ['retail', 'Retail Price'],
+    ['total_qty', 'Total Qty'],
+    ['total_cost', 'Total Cost'],
+    ['margin', 'Margin'],
+    ['pack', 'Pack Size (Prev)'],
+    ['previous', 'Previous Cost']
+  ];
+  const thead = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  columns.forEach(([key, label]) => {
+    const th = document.createElement('th');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'gi-sort';
+    const mark = giInvoiceSort.key === key ? (giInvoiceSort.dir > 0 ? ' ↑' : ' ↓') : '';
+    btn.textContent = label + mark;
+    btn.addEventListener('click', () => giInvoiceSortBy(key));
+    th.appendChild(btn);
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
   const tbody = document.createElement('tbody');
   giInvoiceLines.forEach(line => {
     const id = Number(line.item_id);
