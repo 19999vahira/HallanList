@@ -81,8 +81,7 @@ if ('serviceWorker' in navigator) {
      look and need the same page-centering. Previously only #view-login had
      the flex/center rule, so #view-login-otp and #view-ip-blocked fell back
      to a plain block div and rendered pinned to the top-left corner. */
-  #view-login,#view-login-otp,#view-ip-blocked{display:flex;min-height:80vh;align-items:center;justify-content:center;}
-  #view-login-remember.view.active{display:flex;min-height:80vh;align-items:center;justify-content:center;}
+  #view-login.view.active,#view-login-otp.view.active,#view-ip-blocked.view.active,#view-login-remember.view.active,#view-ip-setup.view.active{display:flex;min-height:80vh;align-items:center;justify-content:center;}
   .login-card{
     background:var(--panel);border:1px solid var(--line);border-radius:10px;
     padding:40px 36px;width:340px;max-width:88vw;text-align:center;
@@ -1345,6 +1344,98 @@ if ('serviceWorker' in navigator) {
   .lbl-qrow input[type=number]{width:74px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;font-size:14px;background:#fff;color:var(--text);}
   .lbl-qdone{display:inline-block;font-size:11px;color:#16a34a;font-weight:600;margin-left:6px;}
   @media(max-width:600px){.lbl-qrow{grid-template-columns:auto 1fr;}}
+
+  /* App shell. Visual only: full-width bar, canvas, and even cards.
+     Handlers, ids, and permission attributes are unchanged. */
+  body{
+    background:
+      radial-gradient(900px 420px at 50% -200px, rgba(29,75,143,.09), transparent 70%),
+      #e7ecf3;
+  }
+  h1,h2,h3,.display{letter-spacing:-.02em;}
+  #app{max-width:none;padding:0 0 48px;background:transparent;}
+  header.topbar{
+    margin:0;padding:0 22px;min-height:62px;border-radius:0;
+    border-bottom:1px solid #1a3356;
+    box-shadow:0 10px 28px -18px rgba(6,14,28,.85);
+    gap:16px;
+  }
+  .brand h1{font-size:16px;letter-spacing:-.02em;font-weight:600;}
+  .brand .sub{letter-spacing:.12em;font-size:10px;}
+  nav.topnav{align-items:center;gap:8px;flex-wrap:wrap;}
+  .navbtn{
+    background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.1);
+    color:#d7e3f2;
+    border-radius:8px;
+    padding:7px 12px;
+    font-weight:500;
+  }
+  .navbtn:hover{background:rgba(255,255,255,.12);border-color:rgba(242,200,91,.75);color:#f2c85b;}
+  .nav-signout{background:transparent;color:#c5d2e4;}
+  .whoami{
+    font-size:12px;color:#f4f7fb;
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.12);
+    border-radius:999px;padding:6px 11px;margin-left:2px;
+  }
+  #app > .view{
+    max-width:1200px;margin:18px auto 0;padding:22px 24px 28px;
+  }
+  #app > .view:not(#view-home){
+    background:#fff;border:1px solid #e4e9f1;border-radius:16px;
+    box-shadow:0 16px 36px -30px rgba(15,23,42,.6);
+  }
+  #view-home.view{background:transparent;border:none;box-shadow:none;margin-top:8px;padding-top:20px;}
+  .hero-home{
+    background:#fff;border:1px solid #e5eaf1;border-radius:16px;
+    padding:22px 26px 20px;margin-bottom:16px;overflow:hidden;
+    box-shadow:inset 4px 0 0 #c4a046, 0 10px 28px -24px rgba(15,23,42,.55);
+  }
+  .hero-home::after{display:none;}
+  .hero-home .eyebrow{color:#8a6a12;}
+  .hero-home h2{color:#102033;font-size:28px;font-weight:600;}
+  .hero-home p{color:#5c6b80;max-width:52ch;font-size:14px;}
+  .tilegrid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
+  .tile{
+    display:flex;flex-direction:column;
+    background:#fff;border:1px solid #e3e8f0;border-top-width:1px;border-radius:14px;
+    padding:16px 16px 15px;
+    box-shadow:0 1px 2px rgba(15,23,42,.04), inset 3px 0 0 var(--tile-color, #c5ced9);
+  }
+  .tile:hover{
+    border-color:#d7dee8;border-top-color:#d7dee8;
+    transform:translateY(-2px);
+    box-shadow:0 14px 28px -18px rgba(15,23,42,.4), inset 3px 0 0 var(--tile-color, #c5ced9);
+  }
+  .tile.disabled:hover{
+    border-color:#e3e8f0;transform:none;
+    box-shadow:0 1px 2px rgba(15,23,42,.04), inset 3px 0 0 var(--tile-color, #c5ced9);
+  }
+  .tile .tile-icon{width:38px;height:38px;border-radius:11px;margin-bottom:12px;font-size:18px;}
+  .tile .num{font-size:11px;letter-spacing:.08em;}
+  .tile h3{margin:6px 0 6px;font-size:16.5px;font-weight:600;}
+  .tile p{font-size:12.5px;line-height:1.45;}
+  .login-card{
+    background:#fff;border:1px solid #e4e9f1;border-radius:18px;
+    box-shadow:0 28px 60px -32px rgba(14,30,51,.55);
+    width:min(400px,92vw);padding:36px 32px 32px;
+  }
+  #hlLogo img{box-shadow:0 10px 22px -8px rgba(14,30,51,.5);}
+  @media(max-width:760px){
+    header.topbar{padding:10px 12px;}
+    #app > .view{margin:12px;padding:16px 14px 20px;}
+    #view-home.view{margin:4px 12px 0;padding:14px 2px 8px;}
+    .hero-home{padding:18px 16px 16px;}
+    .hero-home h2{font-size:24px;}
+    .tilegrid{grid-template-columns:1fr;}
+  }
+  @media print{
+    body{background:#fff !important;}
+    #app > .view, #view-home.view{
+      max-width:none;margin:0;padding:0;background:transparent;border:none;box-shadow:none;
+    }
+  }
 </style>
 </head>
 <body>
@@ -1449,8 +1540,8 @@ if ('serviceWorker' in navigator) {
       <button class="navbtn" onclick="goHome()">Home</button>
       <button class="navbtn" id="frontSheetNavBtn" onclick="openFrontSheet()" style="display:none;">Front Sheet</button>
       <button class="navbtn" onclick="showFinal()">Final List</button>
-      <span class="mono" id="portalWhoAmI" style="font-size:12px;color:var(--text-dim);margin-left:8px;"></span>
-      <button class="navbtn" onclick="portalSignOut()">Sign out</button>
+      <span class="mono whoami" id="portalWhoAmI"></span>
+      <button class="navbtn nav-signout" onclick="portalSignOut()">Sign out</button>
     </nav>
   </header>
 
