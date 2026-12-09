@@ -5705,9 +5705,10 @@ if ('serviceWorker' in navigator) {
     <div class="ws-hub-head">
       <div>
         <h3>Scheduler</h3>
-        <p class="modal-sub" style="margin:4px 0 0;">Pick a job on the left. Fill it in on the right. A tick means that job is saved. You can edit it or start another.</p>
+        <p class="modal-sub" style="margin:4px 0 0;">Pick a job on the left. Fill it in on the right. A tick turns green after you finish that job this time. Schedule, WhatsApp Schedule, and the flyer webpage must be finished before Close. Special Offers can be left empty.</p>
+        <div class="errdetail" id="wsHubCloseErr" style="display:none;margin-top:8px;"></div>
       </div>
-      <button class="btn-ghost" type="button" onclick="closeModal('modalWholesaleHub')">Close</button>
+      <button class="btn-ghost" type="button" onclick="closeWholesaleHub()">Close</button>
     </div>
     <div class="ws-hub-body">
       <div class="ws-hub-side">
@@ -9091,6 +9092,50 @@ function setWholesaleHubDone(key, done){
   wholesaleHubDone[key] = !!done;
   const opt = document.querySelector('.ws-hub-opt[data-pane="' + key + '"]');
   if(opt) opt.classList.toggle('done', !!done);
+  const err = document.getElementById('wsHubCloseErr');
+  if(!err || err.style.display === 'none') return;
+  const missing = wholesaleHubRequiredMissing();
+  if(!missing.length){
+    err.style.display = 'none';
+    err.textContent = '';
+  }else{
+    err.textContent = wholesaleHubCloseMessage(missing);
+  }
+}
+function wholesaleHubRequiredMissing(){
+  const flyerLabel = document.getElementById('wsHubFlyerLabel');
+  const items = [
+    ['schedule', 'Schedule'],
+    ['whatsapp', 'WhatsApp Schedule'],
+    ['flyer', (flyerLabel && flyerLabel.textContent) || 'Update Wholesale Flyer Webpage']
+  ];
+  return items.filter(([key]) => !wholesaleHubDone[key]).map(([, label]) => label);
+}
+function wholesaleHubCloseMessage(missing){
+  return 'These fields are not finished yet: ' + missing.join(', ') + '.';
+}
+function hideWholesaleHubCloseError(){
+  const err = document.getElementById('wsHubCloseErr');
+  if(!err) return;
+  err.style.display = 'none';
+  err.textContent = '';
+}
+function resetWholesaleHubSessionTicks(){
+  hideWholesaleHubCloseError();
+  ['schedule', 'whatsapp', 'flyer', 'offers'].forEach(key => setWholesaleHubDone(key, false));
+}
+function closeWholesaleHub(){
+  const missing = wholesaleHubRequiredMissing();
+  if(missing.length){
+    const err = document.getElementById('wsHubCloseErr');
+    if(err){
+      err.textContent = wholesaleHubCloseMessage(missing);
+      err.style.display = 'block';
+    }
+    return;
+  }
+  hideWholesaleHubCloseError();
+  closeModal('modalWholesaleHub');
 }
 function showWholesaleHubPane(key){
   wholesaleHubPane = key;
@@ -9112,6 +9157,7 @@ function showWholesaleHubPane(key){
   }
 }
 function openWholesaleHub(pane){
+  resetWholesaleHubSessionTicks();
   syncWholesaleSchedulerFlyerLabel();
   openModal('modalWholesaleHub');
   const key = pane || wholesaleHubPane || 'schedule';
@@ -9877,6 +9923,7 @@ async function submitWholesaleSchedule(){
       emails
     });
     toast('Scheduled — you\'ll get an email once it runs');
+    setWholesaleHubDone('schedule', true);
     const replaced = wholesaleHubEdit.schedule;
     wholesaleHubEdit.schedule = null;
     document.getElementById('wsSchedSubmitBtn').textContent = 'Schedule';
@@ -9909,7 +9956,6 @@ function renderWholesaleSchedules(schedules){
   wholesaleHubSchedules = schedules || [];
   const mode = wsSchedFlyerKey() === 'veg' ? 'VEG' : 'WHOLE';
   const shown = wholesaleHubSchedules.filter(s => String(s.flyer_mode || 'WHOLE').toUpperCase() === mode);
-  setWholesaleHubDone('schedule', shown.some(s => s.status === 'PENDING' || s.status === 'DONE' || s.status === 'RUNNING'));
   const list = document.getElementById('wsSchedList');
   if(shown.length === 0){ list.innerHTML = '<div class="empty-hint">No schedules yet.</div>'; return; }
   list.innerHTML = shown.map(s => {
@@ -10191,6 +10237,7 @@ async function submitWholesaleWaSchedule(){
       image: custom ? { data: custom.data, filename: custom.filename } : undefined
     });
     toast('Scheduled — it will send automatically at ' + ukDateTimeString(runAtDate) + ' (UK time)');
+    setWholesaleHubDone('whatsapp', true);
     const replaced = wholesaleHubEdit.whatsapp;
     wholesaleHubEdit.whatsapp = null;
     if(replaced){
@@ -10223,7 +10270,6 @@ async function loadWholesaleWaSchedules(){
 }
 function renderWholesaleWaSchedules(schedules){
   wholesaleHubWaSchedules = schedules || [];
-  setWholesaleHubDone('whatsapp', wholesaleHubWaSchedules.some(s => s.status === 'PENDING' || s.status === 'DONE' || s.status === 'RUNNING'));
   const list = document.getElementById('wsWaSchedList');
   if(schedules.length === 0){ list.innerHTML = '<div class="empty-hint">No WhatsApp schedules yet.</div>'; return; }
   list.innerHTML = schedules.map(s => {
@@ -12045,7 +12091,6 @@ async function refreshSpecialOffers(){
   try{
     const data = await apiGet('wholesale/flyer/special-offers?mode=' + encodeURIComponent(wsSchedFlyerKey()));
     wholesaleSpecialOffers = data.offers || [];
-    setWholesaleHubDone('offers', wholesaleSpecialOffers.length > 0);
     renderSpecialOfferList();
     if(wholesaleHubPane === 'offers') renderSpecialOfferForm();
   }catch(e){
@@ -12187,7 +12232,7 @@ async function saveWholesaleSpecialOffer(){
   try{
     const data = await apiPost('wholesale/flyer/special-offers', { mode: wsSchedFlyerKey(), offers: next });
     wholesaleSpecialOffers = data.offers || next;
-    setWholesaleHubDone('offers', wholesaleSpecialOffers.length > 0);
+    setWholesaleHubDone('offers', true);
     clearSpecialOfferForm();
     renderSpecialOfferList();
     toast('Special offer saved');
@@ -12211,7 +12256,6 @@ async function removeWholesaleSpecialOffer(index){
     wholesaleSpecialOffers = data.offers || next;
     if(wholesaleOfferEditIndex === index) clearSpecialOfferForm();
     else if(wholesaleOfferEditIndex !== null && wholesaleOfferEditIndex > index) wholesaleOfferEditIndex -= 1;
-    setWholesaleHubDone('offers', wholesaleSpecialOffers.length > 0);
     renderSpecialOfferList();
   }catch(e){
     specialOfferShowErr(e.message || 'Could not remove that animation');
@@ -12569,7 +12613,6 @@ async function loadFlyerWebpageSchedules(){
 }
 function renderFlyerWebpageSchedules(schedules){
   wholesaleHubFlyerSchedules = schedules || [];
-  setWholesaleHubDone('flyer', wholesaleHubDone.flyer || wholesaleHubFlyerSchedules.some(s => s.status === 'PENDING' || s.status === 'DONE' || s.status === 'RUNNING'));
   const list = document.getElementById('flyerWebSchedList');
   if(!list) return;
   if(wholesaleHubFlyerSchedules.length === 0){
