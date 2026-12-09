@@ -2418,8 +2418,8 @@ if ('serviceWorker' in navigator) {
         <button class="btn-amber" type="button" onclick="document.getElementById('shPhotoCam').click()">&#128247; Take photo</button>
         <button class="btn-ghost" type="button" onclick="document.getElementById('shPhotoPick').click()">Choose from gallery</button>
         <button class="btn-ghost" type="button" id="shPhotoImportBtn" onclick="importShopifyWebsitePhotos()" title="Copy this product's front and back pictures from the website into the portal">&#11015; Pull from website</button>
-        <input type="file" id="shPhotoCam" accept="image/*" capture="environment" style="display:none;" onchange="onShopifyPhotoFiles(this)">
-        <input type="file" id="shPhotoPick" accept="image/*" multiple style="display:none;" onchange="onShopifyPhotoFiles(this)">
+        <input type="file" id="shPhotoCam" accept="image/*,.heic,.heif,image/heic,image/heif" capture="environment" style="display:none;" onchange="onShopifyPhotoFiles(this)">
+        <input type="file" id="shPhotoPick" accept="image/*,.heic,.heif,image/heic,image/heif" multiple style="display:none;" onchange="onShopifyPhotoFiles(this)">
       </div>
       <div class="odcount" id="shPhotoStatus" style="margin:8px 0 0;"></div>
       <div id="shPhotosBody"><div class="loading">Loading…</div></div>
@@ -14790,6 +14790,23 @@ async function importShopifyWebsitePhotos(){
     status.textContent = 'Could not add this product to the pull list: ' + e.message;
   }
 }
+function shIosPhoto(file){
+  const name = String(file && file.name || '').toLowerCase();
+  const type = String(file && file.type || '').toLowerCase().split(';')[0].trim();
+  return type === 'image/heic' || type === 'image/heif' || type === 'image/heic-sequence' || type === 'image/heif-sequence' || /\.heic$/.test(name) || /\.heif$/.test(name);
+}
+function shFileBase64(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      const comma = raw.indexOf(',');
+      resolve(comma >= 0 ? raw.slice(comma + 1) : raw);
+    };
+    reader.onerror = () => reject(new Error('Could not read that photo'));
+    reader.readAsDataURL(file);
+  });
+}
 async function onShopifyPhotoFiles(input){
   const files = Array.from(input.files || []);
   input.value = '';
@@ -14802,8 +14819,14 @@ async function onShopifyPhotoFiles(input){
     status.style.color = '';
     status.textContent = 'Uploading photo ' + (i + 1) + ' of ' + files.length + '…';
     try{
-      const img = await shReadImage(files[i]);
-      const body = { mime: 'image/jpeg', data: shImageToBase64(img, 1800, 0.88), thumb: shImageToBase64(img, 420, 0.8) };
+      let body;
+      if(shIosPhoto(files[i])){
+        const type = String(files[i].type || '').toLowerCase();
+        body = { mime: type.indexOf('heif') >= 0 && type.indexOf('heic') < 0 ? 'image/heif' : 'image/heic', data: await shFileBase64(files[i]) };
+      }else{
+        const img = await shReadImage(files[i]);
+        body = { mime: 'image/jpeg', data: shImageToBase64(img, 1800, 0.88), thumb: shImageToBase64(img, 420, 0.8) };
+      }
       if(roleSel.value !== 'auto') body.role = roleSel.value;
       await apiPost('stock/shopify/photos/' + id + '/', body);
       ok++;
