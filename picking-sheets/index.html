@@ -2750,7 +2750,69 @@ if ('serviceWorker' in navigator) {
         <div class="count">Log damaged stock found in the warehouse — scan it in with quantity, reason and photos</div>
         <div class="count" id="warehouseDamageHubCount" style="margin-top:4px;"></div>
       </div>
+      <div class="bincard" onclick="openWarehouseGoodsInHub()">
+        <h4>📥 Warehouse Goods In</h4>
+        <div class="count">Scan a delivery in, search a barcode, or add products marked as blocks</div>
+        <div class="count" id="warehouseGoodsInOpenCount" style="margin-top:4px;"></div>
+      </div>
     </div>
+  </div>
+
+  <div id="view-warehouse-goods-in" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openListType('WAREHOUSE')">Warehouse List</button><span class="sep">/</span>
+      <span class="current">Warehouse Goods In</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Bulk Storage</div>
+      <h2>Warehouse Goods In</h2>
+      <p>Scan a delivery in item by item. Expiry dates are saved as you go, and products marked as blocks can be added from the list.</p>
+    </div>
+    <div class="catgrid">
+      <div class="bincard" onclick="openWarehouseGoodsInExisting()">
+        <h4>▶️ Continue Existing Scan</h4>
+        <div class="count" id="warehouseGoodsInExistingCount">Checking…</div>
+      </div>
+      <div class="bincard" onclick="openWarehouseNewGoodsIn()">
+        <h4>➕ New Supplier Goods In</h4>
+        <div class="count">Start a fresh scan for a delivery</div>
+      </div>
+      <div class="bincard" onclick="openWarehouseGoodsInFinished()">
+        <h4>✅ Finished Scans</h4>
+        <div class="count">View or restore a completed scan</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-warehouse-goods-in-existing" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openListType('WAREHOUSE')">Warehouse List</button><span class="sep">/</span>
+      <button onclick="openWarehouseGoodsInHub()">Warehouse Goods In</button><span class="sep">/</span>
+      <span class="current">Continue Existing Scan</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Bulk Storage</div>
+      <h2>Continue Existing Scan</h2>
+      <p>Pick a warehouse scan that hasn't been finished yet.</p>
+    </div>
+    <div id="warehouseGoodsInExistingList"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div id="view-warehouse-goods-in-finished" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openListType('WAREHOUSE')">Warehouse List</button><span class="sep">/</span>
+      <button onclick="openWarehouseGoodsInHub()">Warehouse Goods In</button><span class="sep">/</span>
+      <span class="current">Finished Scans</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Bulk Storage</div>
+      <h2>Finished Scans</h2>
+      <p>Completed warehouse scans. Restore one to reopen it for editing.</p>
+    </div>
+    <div id="warehouseGoodsInFinishedList"><div class="loading">Loading…</div></div>
   </div>
 
   <!-- WAREHOUSE: DAMAGE LOGS HUB -->
@@ -4134,6 +4196,8 @@ if ('serviceWorker' in navigator) {
       <button id="scanGoodsCrumbHub" onclick="openScanGoodsHub()">Scan Goods</button><span class="sep" id="scanGoodsCrumbHubSep">/</span>
       <button id="scanGoodsCrumbGoodsIn" onclick="openGoodsIn()" style="display:none;">Goods In</button><span class="sep" id="scanGoodsCrumbGoodsInSep" style="display:none;">/</span>
       <button id="scanGoodsCrumbScan" onclick="openGoodsInScanList()" style="display:none;">Scan goods</button><span class="sep" id="scanGoodsCrumbScanSep" style="display:none;">/</span>
+      <button id="scanGoodsCrumbWarehouse" onclick="openListType('WAREHOUSE')" style="display:none;">Warehouse List</button><span class="sep" id="scanGoodsCrumbWarehouseSep" style="display:none;">/</span>
+      <button id="scanGoodsCrumbWarehouseHub" onclick="openWarehouseGoodsInHub()" style="display:none;">Warehouse Goods In</button><span class="sep" id="scanGoodsCrumbWarehouseHubSep" style="display:none;">/</span>
       <span class="current" id="scanGoodsSessionCrumb">Session</span>
     </div>
     <div class="hero">
@@ -4150,6 +4214,7 @@ if ('serviceWorker' in navigator) {
         </label>
         <button class="btn-ghost" onclick="scanGoodsAddManually()">Scan Barcode</button>
         <button class="btn-ghost" onclick="scanGoodsSearchBarcode()">Search barcode</button>
+        <button class="btn-ghost" id="warehouseAddBlocksBtn" style="display:none;" onclick="openWarehouseBlocksModal()">Add with blocks</button>
         <button class="btn-ghost" onclick="downloadScanGoodsCsv()">Download CSV</button>
         <button class="btn-ghost" onclick="openFrontSheetFromScanGoods()">Front Sheet</button>
         <button class="btn-amber" onclick="finishScanGoodsSession()">Finish</button>
@@ -4736,6 +4801,19 @@ if ('serviceWorker' in navigator) {
     <div class="modal-close-row">
       <button class="btn-ghost" onclick="closeModal('modalNewGoodsIn')">Cancel</button>
       <button class="btn-amber" onclick="startNewGoodsInSession()">Start Scanning</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalWarehouseBlocks">
+  <div class="modal" style="width:520px;">
+    <h3>Add with blocks</h3>
+    <p class="modal-sub">Products set to Yes under Add to warehouse block in Stock Info.</p>
+    <input type="text" id="warehouseBlockSearch" placeholder="Search name or barcode…" autocomplete="off"
+      oninput="onWarehouseBlockSearch()" style="width:100%;padding:10px;margin-bottom:8px;">
+    <div id="warehouseBlockResults" style="max-height:320px;overflow-y:auto;"></div>
+    <div class="modal-close-row">
+      <button class="btn-ghost" onclick="closeModal('modalWarehouseBlocks')">Close</button>
     </div>
   </div>
 </div>
@@ -6574,6 +6652,7 @@ function openGoodsIn(){
 }
 let giScanOrders = [];
 let goodsInFromGoodsIn = false;
+let goodsInFromWarehouse = false;
 async function refreshGoodsInScanOrb(){
   const orb = document.getElementById('giScanOrb');
   if(orb) orb.style.display = '';
@@ -6624,6 +6703,7 @@ async function openGoodsInOrderScan(orderId){
   const order = giScanOrders.find(row => Number(row.order_id) === Number(orderId));
   if(!order || !order.supplier_name){ toast('Choose an order with a supplier name.'); return; }
   goodsInFromGoodsIn = true;
+  goodsInFromWarehouse = false;
   const supplierName = String(order.supplier_name).trim();
   const person = String(order.ordered_by || (portalSession && portalSession.name) || '').trim();
   try{
@@ -13234,14 +13314,17 @@ function onStockInfoSearch(){
   stockInfoDebounce = setTimeout(async () => {
     try{
       const data = await apiGet('stock/info/?q=' + encodeURIComponent(q));
-      renderStockInfoResults(data.items || []);
+      renderStockInfoResults(data.items || [], !!data.can_set_warehouse_block);
     }catch(e){
       results.innerHTML = '<div class="loading" style="color:var(--danger)">Search failed.</div>' + errDetailHtml(e);
       console.error(e);
     }
   }, 300);
 }
-function renderStockInfoResults(items){
+function warehouseBlockIsYes(value){
+  return String(value || '').trim().toUpperCase() === 'Y';
+}
+function renderStockInfoResults(items, canSetWarehouseBlock){
   const results = document.getElementById('stockInfoResults');
   if(items.length === 0){
     results.innerHTML = '<div class="empty-hint">No matches for that search.</div>';
@@ -13250,7 +13333,7 @@ function renderStockInfoResults(items){
   const table = document.createElement('table');
   table.className = 'finaltable';
   const thead = document.createElement('thead');
-  thead.innerHTML = `<tr><th>Stock Name</th><th>Barcode</th><th>Location</th><th class="qtycell">In Stock</th><th class="qtycell">Price</th></tr>`;
+  thead.innerHTML = `<tr><th>Stock Name</th><th>Barcode</th><th>Location</th><th class="qtycell">In Stock</th><th class="qtycell">Price</th>${canSetWarehouseBlock ? '<th>Add to warehouse block</th>' : ''}</tr>`;
   const tbody = document.createElement('tbody');
   items.forEach(it=>{
     const priceNum = Number(it.retail_price);
@@ -13265,12 +13348,35 @@ function renderStockInfoResults(items){
       <td class="qtycell"><span class="val ${stockClass(it.quantity)}">${it.quantity ?? '—'}</span></td>
       <td class="qtycell">${price}</td>
     `;
+    if(canSetWarehouseBlock){
+      const td = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-ghost';
+      btn.textContent = warehouseBlockIsYes(it.warehouse_block) ? 'Yes' : 'No';
+      btn.addEventListener('click', () => toggleWarehouseBlock(it.stockid, btn));
+      td.appendChild(btn);
+      tr.appendChild(td);
+    }
     tbody.appendChild(tr);
   });
   table.appendChild(thead);
   table.appendChild(tbody);
   results.innerHTML = '';
   results.appendChild(table);
+}
+async function toggleWarehouseBlock(stockid, btn){
+  const next = btn.textContent !== 'Yes';
+  btn.disabled = true;
+  try{
+    await apiPut('stock/' + encodeURIComponent(stockid) + '/warehouse-block', { enabled: next });
+    btn.textContent = next ? 'Yes' : 'No';
+  }catch(e){
+    toast(e.message || 'Could not update that product');
+    console.error(e);
+  }finally{
+    btn.disabled = false;
+  }
 }
 
 /* ============ STOCK INFO: ONLINE DATA ============
@@ -20254,6 +20360,178 @@ async function createNewInvoiceFromPdf(){
   }
 }
 
+/* ============ WAREHOUSE GOODS IN ============
+   Same scanning session as Invoices > Scan Goods, kept on its own lists
+   with kind=warehouse. Add with blocks only appears on this path. */
+function openWarehouseGoodsInHub(){
+  goodsInFromWarehouse = true;
+  goodsInFromGoodsIn = false;
+  showView('view-warehouse-goods-in');
+  const countEl = document.getElementById('warehouseGoodsInExistingCount');
+  const hubCount = document.getElementById('warehouseGoodsInOpenCount');
+  if(countEl) countEl.textContent = 'Checking…';
+  apiGet('goods-in/sessions/?status=open&kind=warehouse').then(data => {
+    const n = (data.sessions || []).length;
+    const label = n === 0 ? 'Nothing in progress' : (n + ' scan' + (n === 1 ? '' : 's') + ' in progress');
+    if(countEl) countEl.textContent = label;
+    if(hubCount) hubCount.textContent = label;
+  }).catch(() => {
+    if(countEl) countEl.textContent = 'Continue a scan that hasn\'t been finished yet';
+  });
+}
+async function openWarehouseGoodsInExisting(){
+  goodsInFromWarehouse = true;
+  goodsInFromGoodsIn = false;
+  showView('view-warehouse-goods-in-existing');
+  const box = document.getElementById('warehouseGoodsInExistingList');
+  box.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const data = await apiGet('goods-in/sessions/?status=open&kind=warehouse');
+    const sessions = data.sessions || [];
+    if(sessions.length === 0){
+      box.innerHTML = '<div class="empty-hint">No unfinished scans — start a new one from Warehouse Goods In.</div>';
+      return;
+    }
+    box.innerHTML = sessions.map(s => `
+      <div class="pickrow">
+        <div class="pickinfo" style="cursor:pointer;" onclick="resumeWarehouseGoodsInSession(${s.session_id})">
+          <div class="pname">${escapeHtml(s.supplier_name)}</div>
+          <div class="pbarcode">Scanned by ${escapeHtml(s.scanned_by)} — started ${ukDateTimeString(new Date(s.started_at))}</div>
+        </div>
+        <div class="preq">${s.item_count} item${s.item_count === 1 ? '' : 's'}</div>
+        <a href="#" title="Delete this scan" style="color:var(--danger);margin-left:12px;" onclick="event.preventDefault(); deleteWarehouseGoodsInSession(${s.session_id}, 'open')">✕</a>
+      </div>
+    `).join('');
+  }catch(e){
+    box.innerHTML = '<div class="empty-hint" style="color:var(--danger)">Could not load scans</div>';
+    console.error(e);
+  }
+}
+async function openWarehouseGoodsInFinished(){
+  goodsInFromWarehouse = true;
+  goodsInFromGoodsIn = false;
+  showView('view-warehouse-goods-in-finished');
+  const box = document.getElementById('warehouseGoodsInFinishedList');
+  box.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const data = await apiGet('goods-in/sessions/?status=completed&kind=warehouse');
+    const sessions = data.sessions || [];
+    if(sessions.length === 0){
+      box.innerHTML = '<div class="empty-hint">No finished scans yet.</div>';
+      return;
+    }
+    box.innerHTML = sessions.map(s => `
+      <div class="pickrow">
+        <div class="pickinfo" style="cursor:pointer;" onclick="resumeWarehouseGoodsInSession(${s.session_id})">
+          <div class="pname">${escapeHtml(s.supplier_name)}</div>
+          <div class="pbarcode">Scanned by ${escapeHtml(s.scanned_by)} — finished ${s.completed_at ? ukDateTimeString(new Date(s.completed_at)) : ''}</div>
+        </div>
+        <div class="preq">${s.item_count} item${s.item_count === 1 ? '' : 's'}</div>
+        <div class="preq" style="min-width:150px;text-align:left;">
+          <div style="font-size:11px;color:var(--text-dim);">Finished by</div>
+          <div>${escapeHtml(s.finished_by || '—')}</div>
+        </div>
+        <button class="btn-ghost" style="margin-left:12px;" onclick="event.stopPropagation(); restoreWarehouseGoodsInSession(${s.session_id})">Restore</button>
+        <a href="#" title="Delete this scan" style="color:var(--danger);margin-left:12px;" onclick="event.preventDefault(); event.stopPropagation(); deleteWarehouseGoodsInSession(${s.session_id}, 'completed')">✕</a>
+      </div>
+    `).join('');
+  }catch(e){
+    box.innerHTML = '<div class="empty-hint" style="color:var(--danger)">Could not load scans</div>';
+    console.error(e);
+  }
+}
+async function resumeWarehouseGoodsInSession(sessionId){
+  goodsInFromWarehouse = true;
+  goodsInFromGoodsIn = false;
+  await resumeGoodsInSession(sessionId);
+}
+async function restoreWarehouseGoodsInSession(sessionId){
+  try{
+    await apiPost('goods-in/sessions/' + sessionId + '/restore/', {});
+    toast('Scan restored — it\'s back in Continue Existing Scan');
+    openWarehouseGoodsInFinished();
+  }catch(e){
+    toast('Could not restore that scan');
+    console.error(e);
+  }
+}
+async function deleteWarehouseGoodsInSession(sessionId, fromList){
+  if(!confirm('Delete this scan and everything scanned in it? This cannot be undone.')) return;
+  try{
+    await apiDelete('goods-in/sessions/' + sessionId + '/');
+    toast('Scan deleted');
+    if(fromList === 'completed') openWarehouseGoodsInFinished(); else openWarehouseGoodsInExisting();
+  }catch(e){
+    toast('Could not delete that scan');
+    console.error(e);
+  }
+}
+function openWarehouseNewGoodsIn(){
+  goodsInFromWarehouse = true;
+  goodsInFromGoodsIn = false;
+  goodsInChosenSupplier = null;
+  document.getElementById('goodsInSupplierSearch').value = '';
+  document.getElementById('goodsInSupplierResults').innerHTML = '';
+  document.getElementById('goodsInSupplierChosen').style.display = 'none';
+  document.getElementById('goodsInScannedBy').value = '';
+  document.getElementById('goodsInNewErr').style.display = 'none';
+  openModal('modalNewGoodsIn');
+}
+let warehouseBlockItems = [];
+let warehouseBlockDebounce = null;
+function openWarehouseBlocksModal(){
+  if(!goodsInFromWarehouse || !goodsInCurrentSession) return;
+  document.getElementById('warehouseBlockSearch').value = '';
+  document.getElementById('warehouseBlockResults').innerHTML = '<div class="loading">Loading…</div>';
+  openModal('modalWarehouseBlocks');
+  loadWarehouseBlocks('');
+  setTimeout(() => document.getElementById('warehouseBlockSearch').focus(), 80);
+}
+function onWarehouseBlockSearch(){
+  clearTimeout(warehouseBlockDebounce);
+  warehouseBlockDebounce = setTimeout(() => {
+    const q = document.getElementById('warehouseBlockSearch').value.trim();
+    loadWarehouseBlocks(q);
+  }, 250);
+}
+async function loadWarehouseBlocks(q){
+  const box = document.getElementById('warehouseBlockResults');
+  const suppid = goodsInCurrentSession && goodsInCurrentSession.suppid ? goodsInCurrentSession.suppid : '';
+  try{
+    const data = await apiGet('stock/warehouse-blocks?suppid=' + encodeURIComponent(suppid) + '&q=' + encodeURIComponent(q || ''));
+    warehouseBlockItems = data.items || [];
+    if(warehouseBlockItems.length === 0){
+      box.innerHTML = '<div class="empty-hint">No products are set to Yes yet. Admin, HR, or management can turn that on in Stock Info.</div>';
+      return;
+    }
+    box.innerHTML = warehouseBlockItems.map(it => `
+      <div class="pickrow" style="cursor:pointer;" onclick="chooseWarehouseBlock(${Number(it.stockid)})">
+        <div class="pickinfo">
+          <div class="pname">${escapeHtml(it.name)}</div>
+          <div class="pbarcode">${it.barcode ? ('#' + escapeHtml(it.barcode)) : 'No barcode'}</div>
+        </div>
+      </div>
+    `).join('');
+  }catch(e){
+    box.innerHTML = '<div class="empty-hint" style="color:var(--danger)">Could not load blocks</div>';
+    console.error(e);
+  }
+}
+function chooseWarehouseBlock(stockid){
+  const stock = warehouseBlockItems.find(it => Number(it.stockid) === Number(stockid));
+  if(!stock) return;
+  goodsInPendingProduct = {
+    stockid: stock.stockid,
+    name: stock.name,
+    barcode: stock.barcode || '',
+    pack_size: stock.pack_size || null,
+    current_stock: stock.quantity
+  };
+  goodsInReturnToScanner = false;
+  closeModal('modalWarehouseBlocks');
+  openGoodsInExpiryModal(false);
+}
+
 /* ============ SCAN GOODS (Goods In scanning) ============ */
 let goodsInChosenSupplier = null;
 let goodsInCurrentSession = null; // { session_id, supplier_name, scanned_by, started_at }
@@ -20264,6 +20542,7 @@ let goodsInReturnToScanner = false; // true when the expiry modal was opened str
 
 function openScanGoodsHub(){
   goodsInFromGoodsIn = false;
+  goodsInFromWarehouse = false;
   showView('view-scan-goods-hub');
   const countEl = document.getElementById('scanGoodsOpenCount');
   countEl.textContent = 'Checking…';
@@ -20276,6 +20555,7 @@ function openScanGoodsHub(){
 /* ---- Continue Existing Scan: list of open sessions ---- */
 async function openScanGoodsExistingList(){
   goodsInFromGoodsIn = false;
+  goodsInFromWarehouse = false;
   showView('view-scan-goods-existing');
   const box = document.getElementById('scanGoodsExistingList');
   box.innerHTML = '<div class="loading">Loading…</div>';
@@ -20303,6 +20583,7 @@ async function openScanGoodsExistingList(){
 }
 /* ---- Finished Scans: completed sessions, with restore + delete ---- */
 async function openScanGoodsFinishedList(){
+  goodsInFromWarehouse = false;
   showView('view-scan-goods-finished');
   const box = document.getElementById('scanGoodsFinishedList');
   box.innerHTML = '<div class="loading">Loading…</div>';
@@ -20369,6 +20650,7 @@ async function resumeGoodsInSession(sessionId){
 /* ---- New Supplier Goods In: pick supplier + name, then start ---- */
 function openNewGoodsInModal(){
   goodsInFromGoodsIn = false;
+  goodsInFromWarehouse = false;
   goodsInChosenSupplier = null;
   document.getElementById('goodsInSupplierSearch').value = '';
   document.getElementById('goodsInSupplierResults').innerHTML = '';
@@ -20411,11 +20693,13 @@ async function startNewGoodsInSession(){
   const scannedBy = document.getElementById('goodsInScannedBy').value.trim();
   if(!scannedBy){ err.textContent = 'Enter your name'; err.style.display = 'block'; return; }
   try{
-    const created = await apiPost('goods-in/sessions/', {
+    const body = {
       suppid: goodsInChosenSupplier.suppid,
       supplier_name: goodsInChosenSupplier.name,
       scanned_by: scannedBy
-    });
+    };
+    if(goodsInFromWarehouse) body.kind = 'warehouse';
+    const created = await apiPost('goods-in/sessions/', body);
     closeModal('modalNewGoodsIn');
     goodsInCurrentSession = {
       session_id: created.session_id, suppid: goodsInChosenSupplier.suppid,
@@ -20432,19 +20716,25 @@ async function startNewGoodsInSession(){
 
 /* ---- Active session: header, item list, scanning ---- */
 function applyScanGoodsCrumbs(){
-  const fromGoodsIn = goodsInFromGoodsIn;
+  const fromWarehouse = goodsInFromWarehouse;
+  const fromGoodsIn = goodsInFromGoodsIn && !fromWarehouse;
   const show = (id, on) => {
     const el = document.getElementById(id);
     if(el) el.style.display = on ? '' : 'none';
   };
-  show('scanGoodsCrumbInvoices', !fromGoodsIn);
-  show('scanGoodsCrumbInvoicesSep', !fromGoodsIn);
-  show('scanGoodsCrumbHub', !fromGoodsIn);
-  show('scanGoodsCrumbHubSep', !fromGoodsIn);
+  show('scanGoodsCrumbInvoices', !fromGoodsIn && !fromWarehouse);
+  show('scanGoodsCrumbInvoicesSep', !fromGoodsIn && !fromWarehouse);
+  show('scanGoodsCrumbHub', !fromGoodsIn && !fromWarehouse);
+  show('scanGoodsCrumbHubSep', !fromGoodsIn && !fromWarehouse);
   show('scanGoodsCrumbGoodsIn', fromGoodsIn);
   show('scanGoodsCrumbGoodsInSep', fromGoodsIn);
   show('scanGoodsCrumbScan', fromGoodsIn);
   show('scanGoodsCrumbScanSep', fromGoodsIn);
+  show('scanGoodsCrumbWarehouse', fromWarehouse);
+  show('scanGoodsCrumbWarehouseSep', fromWarehouse);
+  show('scanGoodsCrumbWarehouseHub', fromWarehouse);
+  show('scanGoodsCrumbWarehouseHubSep', fromWarehouse);
+  show('warehouseAddBlocksBtn', fromWarehouse);
 }
 function openScanGoodsSessionView(){
   const s = goodsInCurrentSession;
@@ -20784,7 +21074,10 @@ async function finishScanGoodsSession(){
       : {};
     await apiPost('goods-in/sessions/' + goodsInCurrentSession.session_id + '/complete/', body);
     toast('Scan finished — expiry dates are saved permanently.');
-    if(goodsInFromGoodsIn){
+    if(goodsInFromWarehouse){
+      goodsInFromWarehouse = false;
+      openWarehouseGoodsInHub();
+    }else if(goodsInFromGoodsIn){
       goodsInFromGoodsIn = false;
       openGoodsIn();
     }else{
