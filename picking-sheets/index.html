@@ -2269,7 +2269,7 @@ if ('serviceWorker' in navigator) {
     <div class="hero">
       <div class="eyebrow">Notify</div>
       <h2>WhatsApp Broadcast</h2>
-      <p>Write a message as text, a document, or an image, or send a picture on its own with Only image, then send it to one or more of your saved contact lists.</p>
+      <p>Write a message as text, a document, or an image, or use Only image to send a picture with that message, then send it to one or more of your saved contact lists.</p>
       <button class="btn-ghost" id="waConnectBtn" style="margin-top:10px;" onclick="launchWhatsAppSignup()">🔗 Connect a WhatsApp Number</button>
       <div id="waConnectStatus" style="display:none;margin-top:10px;font-size:12px;color:var(--text-dim);white-space:pre-wrap;font-family:monospace;background:rgba(0,0,0,.15);border-radius:6px;padding:10px;"></div>
     </div>
@@ -2311,7 +2311,7 @@ if ('serviceWorker' in navigator) {
             <button class="btn-danger-ghost" id="waOnlyImageRemove" type="button" style="display:none;padding:7px 12px;font-size:12px;" onclick="removeWaOnlyImage()">Remove</button>
           </div>
           <img id="waOnlyImagePreview" alt="" style="display:none;margin-top:10px;max-width:220px;max-height:220px;border-radius:8px;border:1px solid var(--line);">
-          <p class="wa-hint">Sends this picture on its own through the only_image template. No message text. JPG or PNG, up to 5MB. Each send is billed by Meta per recipient.</p>
+          <p class="wa-hint">Sends this picture through the only_image template. The message above fills {{1}}. JPG or PNG, up to 5MB. Each send is billed by Meta per recipient.</p>
         </div>
 
         <div id="waDocumentRow" style="display:none;">
@@ -15771,7 +15771,6 @@ function setWaMessageType(type){
   });
   document.getElementById('waDocumentRow').style.display = type === 'document' ? '' : 'none';
   document.getElementById('waImageRow').style.display = type === 'image' ? '' : 'none';
-  document.getElementById('waMessageBlock').style.display = type === 'only_image' ? 'none' : '';
   document.getElementById('waOnlyImageRow').style.display = type === 'only_image' ? '' : 'none';
   // Only the Document attachment resets when switching type — the flyer
   // picker for Image keeps its own state (default/override) independently
@@ -16190,11 +16189,8 @@ async function sendWhatsappBroadcast(){
   const message = document.getElementById('waMessage').value.trim();
   const listIds = [...waSelectedSendListIds];
   if(listIds.length === 0){ toast('Select at least one list to send to'); return; }
-  if(waMessageType === 'only_image'){
-    if(!waOnlyImage){ toast('Attach an image'); return; }
-  }else if(!message){
-    toast('Write a message — it fills the template, so it\'s required even with an attachment'); return;
-  }
+  if(!message){ toast('Write a message — it fills the template, so it\'s required even with an attachment'); return; }
+  if(waMessageType === 'only_image' && !waOnlyImage){ toast('Attach an image'); return; }
   if(waMessageType === 'document' && !waAttachment){ toast('Attach a document, or switch to the Text message type'); return; }
   let imageAttachment = null;
   if(waMessageType === 'image'){
@@ -16223,7 +16219,7 @@ async function sendWhatsappBroadcast(){
       ? { mimeType: waOnlyImage.mimeType, filename: waOnlyImage.filename, data: waOnlyImage.data }
       : null;
     const data = await apiPost('whatsapp/send', {
-      message: waMessageType === 'only_image' ? '' : message,
+      message,
       messageType: waMessageType,
       flyer: waMessageType === 'image' ? waSelectedFlyer : undefined,
       attachment: waMessageType === 'text' ? null : (waMessageType === 'image' ? imageAttachment : (waMessageType === 'only_image' ? onlyImageAttachment : waAttachment)),
