@@ -2269,7 +2269,7 @@ if ('serviceWorker' in navigator) {
     <div class="hero">
       <div class="eyebrow">Notify</div>
       <h2>WhatsApp Broadcast</h2>
-      <p>Write a message as text, a document, or an image, then send it to one or more of your saved contact lists.</p>
+      <p>Write a message as text, a document, or an image, or send a picture on its own with Only image, then send it to one or more of your saved contact lists.</p>
       <button class="btn-ghost" id="waConnectBtn" style="margin-top:10px;" onclick="launchWhatsAppSignup()">🔗 Connect a WhatsApp Number</button>
       <div id="waConnectStatus" style="display:none;margin-top:10px;font-size:12px;color:var(--text-dim);white-space:pre-wrap;font-family:monospace;background:rgba(0,0,0,.15);border-radius:6px;padding:10px;"></div>
     </div>
@@ -2293,11 +2293,26 @@ if ('serviceWorker' in navigator) {
           <button type="button" class="wa-type-btn active" data-type="text" onclick="setWaMessageType('text')">💬 Text</button>
           <button type="button" class="wa-type-btn" data-type="document" onclick="setWaMessageType('document')">📄 Document</button>
           <button type="button" class="wa-type-btn" data-type="image" onclick="setWaMessageType('image')">🖼️ Image</button>
+          <button type="button" class="wa-type-btn" data-type="only_image" onclick="setWaMessageType('only_image')">Only image</button>
         </div>
 
+        <div id="waMessageBlock">
         <label class="wa-label" style="margin-top:16px;display:block;">Message</label>
         <textarea id="waMessage" class="wa-textarea" rows="7" placeholder="Type your message…"></textarea>
         <p class="wa-hint">Sent through an approved WhatsApp message template, so it reaches every saved contact regardless of whether they've messaged you recently. A message is required — it fills the template's text — and each send is billed by Meta per recipient.</p>
+        </div>
+
+        <div id="waOnlyImageRow" style="display:none;">
+          <label class="wa-label" style="margin-top:16px;display:block;">Image</label>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap;">
+            <input type="file" id="waOnlyImageInput" accept="image/*" style="display:none;" onchange="onWaOnlyImageSelected(event)">
+            <button class="btn-ghost" type="button" onclick="document.getElementById('waOnlyImageInput').click()">Attach image</button>
+            <span id="waOnlyImageName" style="font-size:13px;color:var(--text-dim);"></span>
+            <button class="btn-danger-ghost" id="waOnlyImageRemove" type="button" style="display:none;padding:7px 12px;font-size:12px;" onclick="removeWaOnlyImage()">Remove</button>
+          </div>
+          <img id="waOnlyImagePreview" alt="" style="display:none;margin-top:10px;max-width:220px;max-height:220px;border-radius:8px;border:1px solid var(--line);">
+          <p class="wa-hint">Sends this picture on its own through the only_image template. No message text. JPG or PNG, up to 5MB. Each send is billed by Meta per recipient.</p>
+        </div>
 
         <div id="waDocumentRow" style="display:none;">
           <label class="wa-label" style="margin-top:16px;display:block;">Document</label>
@@ -15506,7 +15521,8 @@ async function launchWhatsAppSignup(){
 
 /* ============ WHATSAPP BROADCAST ============ */
 let waAttachment = null; // { mimeType, filename, data (base64) } — Document type only
-let waMessageType = 'text'; // 'text' | 'document' | 'image'
+let waMessageType = 'text'; // 'text' | 'document' | 'image' | 'only_image'
+let waOnlyImage = null; // { mimeType, filename, data (base64), preview (data url) } — Only image type
 let waLists = [];           // [{ list_id, name, contact_count }]
 let waActiveListId = null;  // list currently shown in the "Contact Lists" panel (for add/remove)
 let waSelectedSendListIds = new Set(); // which lists this broadcast will go out to
@@ -15755,6 +15771,8 @@ function setWaMessageType(type){
   });
   document.getElementById('waDocumentRow').style.display = type === 'document' ? '' : 'none';
   document.getElementById('waImageRow').style.display = type === 'image' ? '' : 'none';
+  document.getElementById('waMessageBlock').style.display = type === 'only_image' ? 'none' : '';
+  document.getElementById('waOnlyImageRow').style.display = type === 'only_image' ? '' : 'none';
   // Only the Document attachment resets when switching type — the flyer
   // picker for Image keeps its own state (default/override) independently
   // of the message-type toggle, since its images are meant to persist.
@@ -16114,6 +16132,50 @@ function onWaFileSelected(event){
   };
   reader.readAsDataURL(file);
 }
+function onWaOnlyImageSelected(event){
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if(!file) return;
+  if(!file.type || !file.type.startsWith('image/')){
+    toast('Choose an image file');
+    return;
+  }
+  if(file.size > 5 * 1024 * 1024){
+    toast('File is too large — WhatsApp allows up to 5MB for an image');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = reader.result;
+    waOnlyImage = {
+      mimeType: file.type,
+      filename: file.name,
+      data: dataUrl.substring(dataUrl.indexOf(',') + 1),
+      preview: dataUrl
+    };
+    renderWaOnlyImage();
+  };
+  reader.readAsDataURL(file);
+}
+function removeWaOnlyImage(){
+  waOnlyImage = null;
+  renderWaOnlyImage();
+}
+function renderWaOnlyImage(){
+  const nameEl = document.getElementById('waOnlyImageName');
+  const preview = document.getElementById('waOnlyImagePreview');
+  const rm = document.getElementById('waOnlyImageRemove');
+  if(!nameEl) return;
+  if(!waOnlyImage){
+    nameEl.textContent = '';
+    if(preview){ preview.style.display = 'none'; preview.removeAttribute('src'); }
+    if(rm) rm.style.display = 'none';
+    return;
+  }
+  nameEl.textContent = waOnlyImage.filename;
+  if(preview){ preview.src = waOnlyImage.preview; preview.style.display = 'block'; }
+  if(rm) rm.style.display = 'inline-block';
+}
 function removeWaAttachment(){
   waAttachment = null;
   const docInput = document.getElementById('waFileInputDocument');
@@ -16126,9 +16188,13 @@ function removeWaAttachment(){
 
 async function sendWhatsappBroadcast(){
   const message = document.getElementById('waMessage').value.trim();
-  if(!message){ toast('Write a message — it fills the template, so it\'s required even with an attachment'); return; }
   const listIds = [...waSelectedSendListIds];
   if(listIds.length === 0){ toast('Select at least one list to send to'); return; }
+  if(waMessageType === 'only_image'){
+    if(!waOnlyImage){ toast('Attach an image'); return; }
+  }else if(!message){
+    toast('Write a message — it fills the template, so it\'s required even with an attachment'); return;
+  }
   if(waMessageType === 'document' && !waAttachment){ toast('Attach a document, or switch to the Text message type'); return; }
   let imageAttachment = null;
   if(waMessageType === 'image'){
@@ -16144,7 +16210,7 @@ async function sendWhatsappBroadcast(){
   }
   const countLabel = document.getElementById('waContactCount').textContent;
   const flyerMeta = waMessageType === 'image' ? WA_FLYERS.find(f => f.key === waSelectedFlyer) : null;
-  const typeLabel = flyerMeta ? flyerMeta.label : waMessageType;
+  const typeLabel = waMessageType === 'only_image' ? 'only image' : (flyerMeta ? flyerMeta.label : waMessageType);
   const channelLabel = waActiveChannel === 'coex' ? 'coexistence' : 'API';
   if(!confirm('Send this ' + typeLabel + ' message from your ' + channelLabel + ' number — ' + countLabel + '?')) return;
   const btn = document.getElementById('waSendBtn');
@@ -16153,11 +16219,14 @@ async function sendWhatsappBroadcast(){
   btn.textContent = 'Sending…';
   status.innerHTML = '<div class="loading">Sending…</div>';
   try{
+    const onlyImageAttachment = waMessageType === 'only_image' && waOnlyImage
+      ? { mimeType: waOnlyImage.mimeType, filename: waOnlyImage.filename, data: waOnlyImage.data }
+      : null;
     const data = await apiPost('whatsapp/send', {
-      message,
+      message: waMessageType === 'only_image' ? '' : message,
       messageType: waMessageType,
       flyer: waMessageType === 'image' ? waSelectedFlyer : undefined,
-      attachment: waMessageType === 'text' ? null : (waMessageType === 'image' ? imageAttachment : waAttachment),
+      attachment: waMessageType === 'text' ? null : (waMessageType === 'image' ? imageAttachment : (waMessageType === 'only_image' ? onlyImageAttachment : waAttachment)),
       list_ids: listIds,
       channel: waActiveChannel
     });
