@@ -2311,7 +2311,7 @@ if ('serviceWorker' in navigator) {
             <button class="btn-danger-ghost" id="waOnlyImageRemove" type="button" style="display:none;padding:7px 12px;font-size:12px;" onclick="removeWaOnlyImage()">Remove</button>
           </div>
           <img id="waOnlyImagePreview" alt="" style="display:none;margin-top:10px;max-width:220px;max-height:220px;border-radius:8px;border:1px solid var(--line);">
-          <p class="wa-hint">Up to 8 lines. Each line is its own line on WhatsApp, so the only_image template body must be {{1}} through {{8}}, each variable on its own line. The picture is sent as you attached it. JPG or PNG, up to 5MB. Each send is billed by Meta per recipient.</p>
+          <p class="wa-hint">Up to 4 lines. Each line fills {{1}} through {{4}} in the only_image template. The picture is sent as you attached it. JPG or PNG, up to 5MB. Each send is billed by Meta per recipient.</p>
         </div>
 
         <div id="waDocumentRow" style="display:none;">
@@ -16193,7 +16193,7 @@ async function sendWhatsappBroadcast(){
   if(waMessageType === 'only_image'){
     if(!waOnlyImage){ toast('Attach an image'); return; }
     const onlyImageLines = message.split(/\r\n|\r|\n/).map(line => line.trim()).filter(Boolean);
-    if(onlyImageLines.length > 8){ toast('Only image allows up to 8 lines'); return; }
+    if(onlyImageLines.length > 4){ toast('Only image allows up to 4 lines'); return; }
   }
   if(waMessageType === 'document' && !waAttachment){ toast('Attach a document, or switch to the Text message type'); return; }
   let imageAttachment = null;
