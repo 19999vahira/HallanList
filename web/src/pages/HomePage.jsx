@@ -37,6 +37,27 @@ const CSS = `
   .hallan-home .hero{padding:56px 20px 48px;}
   .hallan-home .services{padding:48px 20px 60px;}
 }
+@media (max-width: 920px) and (pointer: coarse),
+       (max-width: 920px) and (hover: none) {
+  .hallan-home{overscroll-behavior:none;}
+  .hallan-home header.topbar{position:static;padding:10px 12px;flex-wrap:nowrap;}
+  .hallan-home .brand .sub{display:none;}
+  .hallan-home .brand h1{font-size:16px;}
+  .hallan-home .brand .tag{width:32px;height:32px;}
+  .hallan-home .hero{padding:28px 16px 22px;}
+  .hallan-home .wordmark{font-size:42px;}
+  .hallan-home .wordmark-sub{letter-spacing:3px;margin-top:6px;font-size:13px;}
+  .hallan-home .services{padding:18px 12px 28px;}
+  .hallan-home .services-head{margin-bottom:12px;}
+  .hallan-home .services-head h3{font-size:20px;}
+  .hallan-home .cardgrid{grid-template-columns:repeat(3, minmax(0, 1fr));gap:6px;}
+  .hallan-home .card{padding:8px 6px 7px;gap:2px;border-radius:8px;touch-action:manipulation;}
+  .hallan-home a.card:hover{transform:none;box-shadow:none;}
+  .hallan-home .card .icon{font-size:16px;}
+  .hallan-home .card h4{font-size:12px;line-height:1.2;}
+  .hallan-home .card p,.hallan-home .services-head p{display:none;}
+  .hallan-home .goto{font-size:11px;margin-top:2px;}
+}
 `;
 
 export default function HomePage() {

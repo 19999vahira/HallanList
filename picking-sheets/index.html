@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
 <title>Hallan Picking Sheets</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0e1e33">
@@ -1435,6 +1435,104 @@ if ('serviceWorker' in navigator) {
     #app > .view, #view-home.view{
       max-width:none;margin:0;padding:0;background:transparent;border:none;box-shadow:none;
     }
+  }
+
+  /* Handheld scanners (Zebra and similar). Desktop layout is unchanged.
+     Under 760px the home tiles were forced to one full-width slab each, and
+     focusing a scan field made the browser pan the page. Compact grids keep
+     more choices on screen, and the scan field stays pinned so a scan does
+     not shove the list around. */
+  @media (max-width: 920px) and (pointer: coarse),
+         (max-width: 920px) and (hover: none) {
+    html, body{
+      overscroll-behavior:none;
+      touch-action:manipulation;
+    }
+    html.modal-open, html.modal-open body{overflow:hidden;}
+    html.modal-open .modal-backdrop.active{
+      top:var(--vv-top, 0px);
+      height:var(--vv-height, 100dvh);
+      padding-top:6px;
+    }
+    .view{animation:none;}
+    header.topbar{
+      position:static;border-radius:0;flex-wrap:wrap;align-items:center;
+      padding:8px 10px;margin-bottom:6px;gap:6px 8px;
+    }
+    .brand{gap:8px;min-width:0;flex:1 1 auto;}
+    .brand h1{font-size:15px;white-space:nowrap;}
+    .brand .sub{display:none;}
+    .brand .tag{width:28px;height:28px;flex:none;}
+    nav.topnav{
+      flex:1 1 100%;min-width:0;flex-wrap:nowrap;gap:6px;
+      overflow-x:auto;-webkit-overflow-scrolling:touch;
+    }
+    .navbtn{padding:6px 8px;font-size:12px;white-space:nowrap;flex:none;}
+    .whoami{display:none;}
+    #app{padding:0 8px 24px;}
+    #app > .view{margin:6px 4px;padding:10px 10px 14px;border-radius:12px;}
+    #view-home.view{margin:2px 4px 0;padding:6px 2px 8px;}
+    .hero{margin-bottom:8px;}
+    .hero h2,.hero-home h2{font-size:16px;margin-bottom:0;}
+    .hero p,.hero-home p{display:none;}
+    .hero-home{padding:8px 10px;margin-bottom:8px;border-radius:10px;}
+    .crumbrow{margin-bottom:8px;}
+    .tilegrid{grid-template-columns:repeat(3, minmax(0, 1fr));gap:6px;}
+    .tile{padding:7px 6px 6px;border-radius:8px;}
+    .tile:hover,.tile:active{transform:none;}
+    .tile .tile-icon{width:20px;height:20px;margin-bottom:3px;font-size:12px;border-radius:6px;}
+    .tile .num{font-size:9px;letter-spacing:.04em;}
+    .tile h3{margin:2px 0 0;font-size:12px;line-height:1.2;}
+    .tile p{display:none;}
+    .catgrid{grid-template-columns:repeat(auto-fill, minmax(108px, 1fr));gap:8px;}
+    .bincard{padding:10px 8px 8px;border-radius:8px;cursor:pointer;}
+    .bincard h4{margin:2px 0 2px;font-size:13px;padding-right:40px;line-height:1.25;}
+    .bincard .count{font-size:11px;}
+    .bincard-actions{top:6px;right:6px;}
+    .add-tile{padding:8px;min-height:52px;}
+    .itemblocks{grid-template-columns:repeat(auto-fill, minmax(104px, 1fr));gap:6px;}
+    .itemblock{padding:7px 6px 6px;gap:4px;border-radius:7px;cursor:pointer;}
+    .itemblock .ibname,
+    #itemlist .itemblock .ibname{
+      font-size:11.5px;line-height:1.25;height:30px;padding-right:12px;
+      overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    }
+    .itemblock .ibstock{font-size:10px;height:auto;}
+    .itemblock .ibbarcode{font-size:10px;}
+    .stepper button{width:28px;height:30px;font-size:15px;}
+    .stepper .qty{height:30px;font-size:13px;}
+    .add-block-tile{min-height:64px;}
+    button.gi-orb, button.gi-redcard{width:84px;height:84px;padding:8px;font-size:11px;}
+    button.gi-block{padding:8px 10px;margin-bottom:6px;border-radius:8px;}
+    button.gi-block strong{font-size:13px;}
+    button.gi-block span{font-size:11px;margin-top:2px;}
+    .supplier-pick-row{padding:8px 10px;margin-bottom:6px;}
+    .supplier-pick-row .spname{font-size:13px;}
+    .searchresult{padding:8px 10px;}
+    .scanresult-card{padding:8px 10px;margin-bottom:8px;}
+    .scanresult-card .srname{font-size:13px;margin-bottom:2px;}
+    .scanresult-card .srrow .btn-amber,
+    .scanresult-card .srrow .btn-ghost{padding:7px 10px;font-size:12px;}
+    .pickrow{padding:8px 10px;margin-bottom:6px;gap:8px;}
+    .restaurant-card{padding:8px;gap:6px;}
+    .restaurant-card-grid{grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px;}
+    .tile, .bincard, .itemblock, .supplier-pick-row, .searchresult, .pickrow,
+    button.gi-orb, button.gi-redcard, button.gi-block{touch-action:manipulation;}
+    .modal-backdrop{padding-top:6px;}
+    .modal{--modal-pad:12px;max-height:calc(100dvh - 12px);}
+    .modal h3{font-size:15px;}
+    .modal .modal-sub{margin-bottom:8px;}
+    .scanmanual{
+      position:sticky;top:calc(-1 * var(--modal-pad));z-index:3;
+      background:var(--panel);padding:2px 0 8px;
+    }
+    .reasongrid{gap:6px;}
+    .reasonbtn{padding:8px;font-size:12px;}
+    table.civ-cardable tr{padding:8px 10px;margin-bottom:6px;border-radius:8px;}
+    table.civ-cardable td{padding:4px 0;}
+    table.civ-cardable .civ-namecell{padding-bottom:4px !important;}
+    table.civ-cardable .civ-namecell .civ-primary-name{font-size:13px;}
+    table.civ-cardable td .restaurant-qty-input{width:84px !important;height:34px;}
   }
 </style>
 </head>
@@ -7971,6 +8069,7 @@ function renderGoodsInFrontSheet(){
     barcode.placeholder = 'Scan or type a barcode';
     barcode.autocomplete = 'off';
     barcode.setAttribute('autocapitalize', 'off');
+    barcode.setAttribute('inputmode', 'none');
     const lookUp = document.createElement('button');
     lookUp.type = 'button';
     lookUp.className = 'btn-ghost';
@@ -25510,8 +25609,57 @@ function toast(msg){
 }
 
 /* ============ MODALS ============ */
-function openModal(id){ document.getElementById(id).classList.add('active'); }
-function closeModal(id){ document.getElementById(id).classList.remove('active'); }
+function pinScannerViewport(){
+  const vv = window.visualViewport;
+  if(!vv) return;
+  document.documentElement.style.setProperty('--vv-top', vv.offsetTop + 'px');
+  document.documentElement.style.setProperty('--vv-height', vv.height + 'px');
+}
+function syncModalScrollLock(){
+  const open = !!document.querySelector('.modal-backdrop.active');
+  document.documentElement.classList.toggle('modal-open', open);
+  if(open) pinScannerViewport();
+}
+function openModal(id){
+  const el = document.getElementById(id);
+  if(el) el.classList.add('active');
+  syncModalScrollLock();
+}
+function closeModal(id){
+  const el = document.getElementById(id);
+  if(el) el.classList.remove('active');
+  syncModalScrollLock();
+}
+if(window.visualViewport){
+  visualViewport.addEventListener('resize', () => { if(document.documentElement.classList.contains('modal-open')) pinScannerViewport(); });
+  visualViewport.addEventListener('scroll', () => { if(document.documentElement.classList.contains('modal-open')) pinScannerViewport(); });
+}
+// Hardware scanners type into a focused field and the browser then pans the
+// page to keep that field in view. Put the keys in the field, but put the
+// page back where the user left it.
+document.addEventListener('focusin', function(e){
+  const el = e.target;
+  if(!el || !el.getAttribute || el.getAttribute('inputmode') !== 'none') return;
+  const root = document.scrollingElement || document.documentElement;
+  const x = root.scrollLeft, y = root.scrollTop;
+  const boxes = [];
+  let node = el.parentElement;
+  while(node && node !== document.documentElement){
+    if(node.scrollHeight > node.clientHeight + 1) boxes.push([node, node.scrollTop, node.scrollLeft]);
+    node = node.parentElement;
+  }
+  const restore = () => {
+    if(Math.abs(root.scrollTop - y) > 1 || Math.abs(root.scrollLeft - x) > 1) root.scrollTo(x, y);
+    boxes.forEach(row => {
+      if(Math.abs(row[0].scrollTop - row[1]) > 1) row[0].scrollTop = row[1];
+      if(Math.abs(row[0].scrollLeft - row[2]) > 1) row[0].scrollLeft = row[2];
+    });
+  };
+  restore();
+  requestAnimationFrame(restore);
+  setTimeout(restore, 60);
+  setTimeout(restore, 280);
+}, true);
 
 // ---- Enter-key column navigation ----
 // Any <input> tagged with data-enter-col="something" gets spreadsheet-style
@@ -29307,7 +29455,7 @@ document.querySelectorAll('.modal-backdrop').forEach(b=>{
   b.addEventListener('click', e=>{
     if(e.target !== b) return;
     if(b.id === 'modalVectorImport') return;
-    if(b.id === 'modalScanner'){ closeScanner(); } else { b.classList.remove('active'); }
+    if(b.id === 'modalScanner'){ closeScanner(); } else { b.classList.remove('active'); syncModalScrollLock(); }
   });
 });
 </script>
