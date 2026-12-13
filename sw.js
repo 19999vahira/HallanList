@@ -1,6 +1,7 @@
-const CACHE = 'hallan-portal-v1';
+const CACHE = 'hallan-portal-v2';
 const PRECACHE = [
-  '/home.html',
+  '/',
+  '/index.html',
   '/manifest.json',
   '/assets/icon-192.png',
   '/assets/icon-512.png'
@@ -49,7 +50,7 @@ async function networkFirst(request) {
     return response;
   } catch (err) {
     const cached = await cache.match(request);
-    return cached || cache.match('/home.html');
+    return cached || cache.match('/index.html') || cache.match('/');
   }
 }
 
