@@ -25784,7 +25784,57 @@ function saveItemOrder(){
   localStorage.setItem('hallan_item_order_' + currentCategory.category_id, JSON.stringify(order));
 }
 
-async function loadCategories(){
+const WAREHOUSE_IDLE_VIEWS = ['view-warehouse', 'view-category', 'view-final'];
+let warehouseIdleTimer = null;
+let warehouseIdlePollBusy = false;
+
+function activeWarehouseListView(){
+  const active = document.querySelector('.view.active');
+  if(!active || WAREHOUSE_IDLE_VIEWS.indexOf(active.id) === -1) return '';
+  return active.id;
+}
+function ensureWarehouseIdleWatch(){
+  if(warehouseIdleTimer) return;
+  warehouseIdleTimer = setInterval(pollWarehouseListIdle, 60000);
+}
+function stopWarehouseIdleWatch(){
+  if(!warehouseIdleTimer) return;
+  clearInterval(warehouseIdleTimer);
+  warehouseIdleTimer = null;
+}
+async function prepareWarehouseListLoad(){
+  ensureWarehouseIdleWatch();
+  try{
+    const data = await apiGet('categories/warehouse-list-idle/');
+    if(data && data.emptied) toast('Warehouse list emptied after 1 hour with no changes');
+  }catch(e){
+    console.error(e);
+  }
+}
+async function pollWarehouseListIdle(){
+  const view = activeWarehouseListView();
+  if(!view){
+    stopWarehouseIdleWatch();
+    return;
+  }
+  if(warehouseIdlePollBusy) return;
+  warehouseIdlePollBusy = true;
+  try{
+    const data = await apiGet('categories/warehouse-list-idle/');
+    if(!data || !data.emptied || activeWarehouseListView() !== view) return;
+    toast('Warehouse list emptied after 1 hour with no changes');
+    if(view === 'view-warehouse') await loadCategories(true);
+    else if(view === 'view-category' && currentCategory) await loadItemsForCategory(true);
+    else if(view === 'view-final') await showFinal(true);
+  }catch(e){
+    console.error(e);
+  }finally{
+    warehouseIdlePollBusy = false;
+  }
+}
+
+async function loadCategories(skipIdle){
+  if(skipIdle !== true) await prepareWarehouseListLoad();
   const grid = document.getElementById('catgrid');
   grid.innerHTML = '<div class="loading">Loading categories…</div>';
   try{
@@ -25879,8 +25929,9 @@ function updateToggleBtnLabel(){
   const el = document.getElementById('catItemCount');
   if(el) el.textContent = n + ' item' + (n === 1 ? '' : 's') + ' in this list';
 }
-async function loadItemsForCategory(){
+async function loadItemsForCategory(skipIdle){
   // Full reload — only used the first time a category is opened.
+  if(skipIdle !== true) await prepareWarehouseListLoad();
   const list = document.getElementById('itemlist');
   list.className = 'itemblocks';
   list.innerHTML = '<div class="loading">Loading items…</div>';
@@ -27409,8 +27460,9 @@ async function uploadFrontSheetInvoices(){
 }
 
 /* ============ FINAL LIST ============ */
-async function showFinal(){
+async function showFinal(skipIdle){
   showView('view-final');
+  if(skipIdle !== true) await prepareWarehouseListLoad();
   const content = document.getElementById('finalContent');
   content.innerHTML = '<div class="loading">Building picking list…</div>';
   try{
