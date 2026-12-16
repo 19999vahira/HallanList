@@ -4805,6 +4805,7 @@ if ('serviceWorker' in navigator) {
         <button class="btn-ghost" onclick="openCreatedInvoiceExportModal('csv')">Download CSV</button>
         <button class="btn-amber" onclick="openCreatedInvoiceExportModal('pdf')">Download PDF</button>
         <button class="btn-ghost" onclick="downloadCreatedInvoiceRetailCSV()">Retail CSV</button>
+        <button class="btn-ghost" onclick="downloadCreatedInvoiceMainSupplierCSV()">SET MAIN SUPPLIER</button>
         <button class="btn-ghost" onclick="downloadCreatedInvoiceQuantityCSV()">Quantity CSV</button>
       </div>
     </div>
@@ -24991,6 +24992,15 @@ const VIMPORT_STATUS_TEXT = {
     done_msg: 'Vector has been updated with the new Trade 3 prices.',
     sending_title: 'Sending to the till...',
     sending_msg: 'This updates Trade 3 prices in Vector — usually takes a few minutes.'
+  },
+  SUPPLIER: {
+    QUEUED: 'Waiting for the till to pick this up...',
+    PULLED: 'Received by the till...',
+    IMPORTING: 'Setting the main supplier in Vector...',
+    done_title: 'Main supplier set',
+    done_msg: 'Vector has set this supplier on the selected products.',
+    sending_title: 'Sending to the till...',
+    sending_msg: 'This sets the main supplier in Vector — usually takes a few minutes.'
   }
 };
 function vimportSetSteps(currentStatus, failed){
@@ -25106,6 +25116,34 @@ async function downloadCreatedInvoiceQuantityCSV(){
   apiPost('vector-import/queue', { file_name: fileName, csv_content: buildCSVText(headers, rows), type: 'RECEIPT', supplier_name: supplierName })
     .then(res => { if(res && res.queue_id) trackVectorImportStatus(res.queue_id, 'RECEIPT'); })
     .catch(e => console.error('Could not queue quantity CSV for remote receipt import', e));
+}
+/* ---- Set main supplier: one Description column, matched on the Vector
+   name. The till script opens Stock > Global Changes, selects those
+   products from this file, and sets this invoice's supplier. ---- */
+async function downloadCreatedInvoiceMainSupplierCSV(){
+  await runCreatedInvoicePreDownloadMerge();
+  const blocker = createdInvoiceExportBlocker();
+  if(blocker){ toast(blocker); return; }
+  const items = currentCreatedInvoice.items;
+  const supplierName = currentCreatedInvoice.header.supplier_name || '';
+  const headers = ['Description'];
+  const seen = {};
+  const rows = [];
+  items.forEach(it => {
+    const name = it.matched_name || it.ocr_product_name || '';
+    if(!name || seen[name]) return;
+    seen[name] = true;
+    rows.push({ 'Description': name });
+  });
+  const fileName = 'invoice-set-main-supplier.csv';
+  downloadFixedNameCSV(fileName, headers, rows);
+  if(!supplierName){
+    toast('Main supplier CSV saved — no supplier on this invoice, so it was not queued');
+    return;
+  }
+  apiPost('vector-import/queue', { file_name: fileName, csv_content: buildCSVText(headers, rows), type: 'SUPPLIER', supplier_name: supplierName })
+    .then(res => { if(res && res.queue_id) trackVectorImportStatus(res.queue_id, 'SUPPLIER'); })
+    .catch(e => console.error('Could not queue main supplier CSV', e));
 }
 
 /* ============ NEW ITEMS (Vector-style stock record forms) ============
