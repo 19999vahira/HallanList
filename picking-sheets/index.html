@@ -120,6 +120,13 @@ if ('serviceWorker' in navigator) {
   .hero .eyebrow{color:var(--accent);font-size:11px;letter-spacing:2px;text-transform:uppercase;font-family:'JetBrains Mono',monospace;margin-bottom:8px;}
   .hero h2{font-size:30px;margin:0 0 6px;}
   .hero p{color:var(--text-dim);margin:0;font-size:14px;}
+  #view-scan-goods-session #scanGoodsSessionSub{
+    color:var(--text);font-size:18px;font-weight:700;margin-top:8px;
+  }
+  .gi-exp-dot{
+    width:11px;height:11px;border-radius:50%;background:#e10600;flex:none;
+    box-shadow:0 0 0 3px rgba(225,6,0,.18);
+  }
 
   .hero-home{
     background:linear-gradient(120deg,#0e1e33 0%,#173763 55%,#1d4b8f 100%);
@@ -4412,6 +4419,7 @@ if ('serviceWorker' in navigator) {
         <button class="btn-ghost" onclick="scanGoodsAddManually()">Scan Barcode</button>
         <button class="btn-ghost" onclick="scanGoodsSearchBarcode()">Search barcode</button>
         <button class="btn-ghost" id="warehouseAddBlocksBtn" style="display:none;" onclick="openWarehouseBlocksModal()">Add with blocks</button>
+        <button class="btn-ghost" style="background:#e10600;color:#fff;border-color:#e10600;" onclick="openGoodsInShortDates()">Short dates</button>
         <button class="btn-ghost" onclick="downloadScanGoodsCsv()">Download CSV</button>
         <button class="btn-ghost" onclick="openFrontSheetFromScanGoods()">Front Sheet</button>
         <button class="btn-amber" onclick="finishScanGoodsSession()">Finish</button>
@@ -5494,6 +5502,19 @@ if ('serviceWorker' in navigator) {
       <button class="btn-ghost" onclick="cancelGoodsInExpiry()">Cancel</button>
       <button class="btn-ghost" id="goodsInRemoveBtn" style="display:none;color:var(--danger);" onclick="removeGoodsInItem()">Remove</button>
       <button class="btn-amber" onclick="confirmGoodsInExpiry()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCAN GOODS: products expiring within 6 months -->
+<div class="modal-backdrop" id="modalGoodsInShortDates">
+  <div class="modal" style="width:680px;max-width:96vw;">
+    <h3>Expires within 6 months</h3>
+    <p class="modal-sub">A red dot marks these on the goods list. Download keeps this list only.</p>
+    <div id="goodsInShortDatesList"></div>
+    <div class="modal-close-row">
+      <button class="btn-ghost" onclick="closeModal('modalGoodsInShortDates')">Close</button>
+      <button class="btn-amber" id="goodsInShortDatesDownload" onclick="downloadGoodsInShortDates()">Download</button>
     </div>
   </div>
 </div>
@@ -21229,12 +21250,34 @@ function openScanGoodsSessionView(){
   document.getElementById('scanGoodsSessionEyebrow').textContent = 'Receive';
   document.getElementById('scanGoodsSessionTitle').textContent = s.supplier_name;
   document.getElementById('scanGoodsSessionSub').textContent =
-    'Scanned by ' + s.scanned_by + (s.scan_username ? ' (' + s.scan_username + ')' : '') + ' — started ' + ukDateTimeString(new Date(s.started_at));
+    goodsInSessionPerson(s) + '   ·   ' + ukDateTimeString(new Date(s.started_at));
   showView('view-scan-goods-session');
   renderGoodsInSessionItems();
 }
 function goodsInItemIsDamage(it){
   return String(it.line_kind || 'GOOD').toUpperCase() === 'DAMAGE';
+}
+function goodsInSessionPerson(s){
+  s = s || goodsInCurrentSession || {};
+  return (s.scanned_by || '—') + (s.scan_username ? ' (' + s.scan_username + ')' : '');
+}
+function goodsInWhen(value){
+  if(!value) return '';
+  const d = value instanceof Date ? value : new Date(value);
+  if(isNaN(d.getTime())) return '';
+  return ukDateTimeString(d);
+}
+function goodsInExpiryWithinSixMonths(value){
+  const p = ukCalendarParts(value);
+  if(!p) return false;
+  const exp = new Date(Number(p.year), Number(p.month) - 1, Number(p.day));
+  const limit = new Date();
+  limit.setHours(0, 0, 0, 0);
+  limit.setMonth(limit.getMonth() + 6);
+  return exp.getTime() < limit.getTime();
+}
+function goodsInShortDatedItems(){
+  return goodsInCurrentItems.filter(it => goodsInExpiryWithinSixMonths(it.expiry_date));
 }
 function renderGoodsInSessionItems(){
   const damages = goodsInCurrentItems.filter(goodsInItemIsDamage);
@@ -21249,8 +21292,12 @@ function renderGoodsInSessionItems(){
   }
   const row = (it) => {
     const damage = goodsInItemIsDamage(it);
+    const soon = goodsInExpiryWithinSixMonths(it.expiry_date);
+    const when = goodsInWhen(it.scanned_at);
+    const who = goodsInSessionPerson();
     return `
     <div class="pickrow" style="cursor:pointer;" onclick="editGoodsInItem(${it.item_id})">
+      <span class="gi-exp-dot" title="${soon ? 'Expires within 6 months' : ''}" style="${soon ? '' : 'visibility:hidden'}"></span>
       <div class="pickinfo">
         ${damage ? '<div style="font-size:12px;font-weight:800;color:#b91c1c;letter-spacing:.04em;">DAMAGE</div>' : ''}
         <div class="pname">${escapeHtml(it.item_name)}</div>
@@ -21258,6 +21305,7 @@ function renderGoodsInSessionItems(){
         ${goodsInDatesDisabled ? '' : `<div style="font-size:13px;font-weight:700;color:${it.expiry_date ? 'var(--text)' : 'var(--text-dim)'};margin-top:2px;">
           Exp: ${it.expiry_date ? ukDateOnlyString(it.expiry_date) : 'Not set'}
         </div>`}
+        <div style="font-size:14px;font-weight:700;color:var(--text);margin-top:4px;">${escapeHtml(who)}${when ? ' · ' + escapeHtml(when) : ''}</div>
       </div>
       <div class="preq" style="white-space:normal;">${damage ? 'Damaged qty' : 'Quantity (singles)'} ${it.quantity}</div>
     </div>`;
@@ -21641,7 +21689,7 @@ async function confirmGoodsInExpiry(){
       });
       goodsInCurrentItems.push({
         item_id: created.item_id, stockid: p.stockid, item_name: p.name, barcode: p.barcode,
-        pack_size: p.pack_size, expiry_date: expiryDate, quantity: qty
+        pack_size: p.pack_size, expiry_date: expiryDate, quantity: qty, scanned_at: new Date().toISOString()
       });
     }
     closeModal('modalGoodsInExpiry');
@@ -21678,6 +21726,39 @@ async function removeGoodsInItem(){
 
 /* ---- Download CSV: can be done any time, as many times as needed — doesn't
    touch the session's status, so downloading doesn't count as finishing. ---- */
+function openGoodsInShortDates(){
+  const items = goodsInShortDatedItems();
+  const box = document.getElementById('goodsInShortDatesList');
+  const download = document.getElementById('goodsInShortDatesDownload');
+  if(download) download.disabled = items.length === 0;
+  if(items.length === 0){
+    box.innerHTML = '<div class="empty-hint">Nothing on this scan expires within 6 months.</div>';
+  }else{
+    const who = goodsInSessionPerson();
+    box.innerHTML = items.map(it => `
+      <div class="pickrow">
+        <span class="gi-exp-dot" title="Expires within 6 months"></span>
+        <div class="pickinfo">
+          <div class="pname">${escapeHtml(it.item_name)}</div>
+          <div class="pbarcode">${it.barcode ? ('#' + escapeHtml(it.barcode)) : 'No barcode'} · Exp ${escapeHtml(ukDateOnlyString(it.expiry_date))}</div>
+          <div style="font-size:14px;font-weight:700;color:var(--text);margin-top:4px;">${escapeHtml(who)}${goodsInWhen(it.scanned_at) ? ' · ' + escapeHtml(goodsInWhen(it.scanned_at)) : ''}</div>
+        </div>
+        <div class="preq">Qty ${it.quantity}</div>
+      </div>
+    `).join('');
+  }
+  openModal('modalGoodsInShortDates');
+}
+function downloadGoodsInShortDates(){
+  const items = goodsInShortDatedItems();
+  if(items.length === 0){ toast('Nothing on this scan expires within 6 months'); return; }
+  const who = goodsInSessionPerson();
+  downloadCSV(
+    'short-dates-' + goodsInCurrentSession.supplier_name.replace(/[^a-z0-9]+/gi, '-') + '.csv',
+    ['Name', 'Barcode', 'Expiry', 'Quantity (singles)', 'Person', 'Time'],
+    items.map(it => [it.item_name, it.barcode || '', ukDateOnlyString(it.expiry_date), it.quantity, who, goodsInWhen(it.scanned_at)])
+  );
+}
 function downloadScanGoodsCsv(){
   const goodItems = goodsInCurrentItems.filter(it => !goodsInItemIsDamage(it));
   if(goodItems.length === 0){ toast('The CSV is good stock only, and this scan has none'); return; }

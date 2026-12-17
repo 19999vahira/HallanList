@@ -59,6 +59,21 @@ function isDamage(item) {
   return String(item.line_kind || 'GOOD').toUpperCase() === 'DAMAGE';
 }
 
+function expiresSoon(iso) {
+  const match = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return false;
+  const expiry = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const limit = new Date();
+  limit.setHours(0, 0, 0, 0);
+  limit.setMonth(limit.getMonth() + 6);
+  return expiry.getTime() < limit.getTime();
+}
+
+function csvCell(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+
 export default function ScanGoodsApp() {
   const navigate = useNavigate();
   const { sessionId } = useParams();
@@ -93,6 +108,7 @@ export default function ScanGoodsApp() {
   const [entry, setEntry] = useState(null);
   const [dup, setDup] = useState(null);
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [shortOpen, setShortOpen] = useState(false);
   const [clock, setClock] = useState('');
 
   signOutRef.current = (message) => {
@@ -106,6 +122,7 @@ export default function ScanGoodsApp() {
     setSearchOpen(false);
     setDup(null);
     setConfirmFinish(false);
+    setShortOpen(false);
     setScreen('login');
     setNotice(message || '');
     setLoginError('');
@@ -201,10 +218,10 @@ export default function ScanGoodsApp() {
   }, [token, sessionId, screen]);
 
   useEffect(() => {
-    if (screen !== 'till' || entry || choices || searchOpen || confirmFinish) return undefined;
+    if (screen !== 'till' || entry || choices || searchOpen || confirmFinish || shortOpen) return undefined;
     const timer = setTimeout(() => barcodeRef.current && barcodeRef.current.focus(), 60);
     return () => clearTimeout(timer);
-  }, [screen, entry, choices, searchOpen, confirmFinish, damageMode]);
+  }, [screen, entry, choices, searchOpen, confirmFinish, shortOpen, damageMode]);
 
   useEffect(() => {
     if (!searchOpen) return undefined;
@@ -364,7 +381,7 @@ export default function ScanGoodsApp() {
   }
 
   function lockedSession() {
-    return !!(entry || choices || searchOpen || confirmFinish || (session && String(session.status || '').toUpperCase() === 'COMPLETED'));
+    return !!(entry || choices || searchOpen || confirmFinish || shortOpen || (session && String(session.status || '').toUpperCase() === 'COMPLETED'));
   }
 
   function queueScan(value) {
@@ -440,6 +457,25 @@ export default function ScanGoodsApp() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function downloadShortDates() {
+    const rows = items.filter((item) => expiresSoon(item.expiry_date));
+    if (!rows.length || !session) return;
+    const person = session.scanned_by + (session.scan_username ? ' (' + session.scan_username + ')' : '');
+    const lines = [['Name', 'Barcode', 'Expiry', 'Quantity', 'Person'].map(csvCell).join(',')];
+    rows.forEach((item) => {
+      lines.push([item.item_name, item.barcode || '', showDate(item.expiry_date), item.quantity, person].map(csvCell).join(','));
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'short-dates.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   async function finishSession() {
@@ -553,55 +589,43 @@ export default function ScanGoodsApp() {
       {screen === 'till' && (
         <div className={'sg-till' + (damageMode ? ' damage' : '')}>
           <header className="sg-head">
-            <div>
-              <h1>HALLAN GOODS IN</h1>
-              <p>{user ? user.name + ' · ' + user.username : ''}{clock ? ' · ' + clock : ''}</p>
-            </div>
-            <button className="sg-btn sg-btn-ghost" type="button" onClick={goHub}>Back</button>
-          </header>
-          <div className="sg-meta">
-            <div>
-              <h2>{session ? session.supplier_name : 'Loading…'}</h2>
-              <p>{session ? 'Started by ' + session.scanned_by + ' · ' + showWhen(session.started_at) : ''}</p>
+            <button className="sg-btn sg-btn-ghost sg-back" type="button" onClick={goHub}>Back</button>
+            <div className="sg-title">
+              <div className="sg-kicker">{damageMode ? 'Damages' : 'Goods in'}</div>
+              <h1>{session ? session.supplier_name : 'Loading…'}</h1>
+              <p className="sg-who-line">
+                <strong>{user ? user.name : ''}</strong>
+                <span>{user ? user.username : ''}</span>
+                <span>{clock || (session ? showWhen(session.started_at) : '')}</span>
+              </p>
             </div>
             <div className="sg-counts">
               <b>{goods.length} good</b>
               <b className="damage">{damages.length} damaged</b>
             </div>
-          </div>
-          <div className="sg-sheet">
+          </header>
+          <div className={'sg-sheet' + (damageMode ? ' damage' : '')}>
             {locked && <div className="sg-banner">This scan is finished. Open it from Finished Scans in the office if it needs changing.</div>}
             {lookupError && <div className="sg-banner">{lookupError}</div>}
-            {!damageMode && (
-            <section className="sg-panel">
-              <h2>Goods in</h2>
-              <div className="sg-line-head"><span>Name</span><span className="barcode">Barcode</span><span>Expiry</span><span>Qty</span></div>
-              {goods.length === 0 && <div className="sg-empty">No items yet. Scan a barcode to start.</div>}
-              {goods.map((item) => (
-                <button className="sg-line" type="button" key={item.item_id} onClick={() => openEntry(null, 'GOOD', item)}>
-                  <b>{item.item_name}</b>
-                  <span className="barcode">{item.barcode || '—'}</span>
-                  <span>{showDate(item.expiry_date)}</span>
-                  <span className="qty">{item.quantity}</span>
-                </button>
-              ))}
-            </section>
-            )}
-            {damageMode && (
-            <section className="sg-panel damage">
-              <h2>Damages</h2>
-              <div className="sg-line-head"><span>Name</span><span className="barcode">Barcode</span><span>Expiry</span><span>Qty</span></div>
-              {damages.length === 0 && <div className="sg-empty">Scan a damaged barcode, or search the name. It opens as soon as the code is read.</div>}
-              {damages.map((item) => (
-                <button className="sg-line" type="button" key={item.item_id} onClick={() => openEntry(null, 'DAMAGE', item)}>
-                  <b>{item.item_name}</b>
-                  <span className="barcode">{item.barcode || '—'}</span>
-                  <span>{showDate(item.expiry_date)}</span>
-                  <span className="qty">{item.quantity}</span>
-                </button>
-              ))}
-            </section>
-            )}
+            <div className="sg-line-head"><span>Name</span><span>Barcode</span><span>Expiry</span><span>Qty</span></div>
+            {!damageMode && goods.length === 0 && <div className="sg-empty">No items yet. Scan a barcode to start.</div>}
+            {!damageMode && goods.map((item) => (
+              <button className="sg-line" type="button" key={item.item_id} onClick={() => openEntry(null, 'GOOD', item)}>
+                <b>{expiresSoon(item.expiry_date) ? <i className="sg-dot" /> : <i className="sg-dot off" />}<span>{item.item_name}</span></b>
+                <span className="barcode">{item.barcode || '—'}</span>
+                <span className="expiry">{showDate(item.expiry_date)}</span>
+                <span className="qty">{item.quantity}</span>
+              </button>
+            ))}
+            {damageMode && damages.length === 0 && <div className="sg-empty">Scan a damaged barcode, or search the name. It opens as soon as the code is read.</div>}
+            {damageMode && damages.map((item) => (
+              <button className="sg-line" type="button" key={item.item_id} onClick={() => openEntry(null, 'DAMAGE', item)}>
+                <b>{expiresSoon(item.expiry_date) ? <i className="sg-dot" /> : <i className="sg-dot off" />}<span>{item.item_name}</span></b>
+                <span className="barcode">{item.barcode || '—'}</span>
+                <span className="expiry">{showDate(item.expiry_date)}</span>
+                <span className="qty">{item.quantity}</span>
+              </button>
+            ))}
           </div>
           <form className={'sg-scanbar' + (damageMode ? ' damage' : '')} onSubmit={(event) => { event.preventDefault(); clearTimeout(scanTimer.current); lookupRef.current(barcodeRef.current ? barcodeRef.current.value : ''); }}>
             <label>{damageMode ? 'Damaged product' : 'Goods in'}
@@ -619,6 +643,7 @@ export default function ScanGoodsApp() {
             <button className="sg-btn sg-btn-teal" type="button" disabled={locked} onClick={() => { const field = barcodeRef.current; if (field) { field.focus(); field.select(); } }}>Barcode</button>
             <button className="sg-btn sg-btn-green" type="button" disabled={locked} onClick={() => { setSearchQuery(''); setSearchHits([]); setSearchOpen(true); }}>Search</button>
             <button className={'sg-btn sg-btn-red' + (damageMode ? ' on' : '')} type="button" disabled={locked} onClick={() => { setDamageMode((on) => !on); setLookupError(''); }}>Damages</button>
+            <button className="sg-btn sg-btn-crimson" type="button" onClick={() => setShortOpen(true)}>Short dates</button>
             <button className="sg-btn sg-btn-orange" type="button" disabled={locked || items.length === 0} onClick={() => setConfirmFinish(true)}>Finish</button>
           </aside>
         </div>
@@ -686,6 +711,31 @@ export default function ScanGoodsApp() {
             <div className="sg-actions">
               <button className="sg-btn sg-btn-navy" type="button" onClick={() => setDup(null)}>No</button>
               <button className="sg-btn sg-btn-red" type="button" disabled={busy} onClick={() => saveEntry(true)}>Add more</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {shortOpen && (
+        <div className="sg-overlay">
+          <div className="sg-overlay-card short">
+            <h2>Expires within 6 months</h2>
+            <p className="meta">A red dot marks these on the goods list. Download keeps this list only.</p>
+            <div className="sg-results">
+              {items.filter((item) => expiresSoon(item.expiry_date)).map((item) => (
+                <div className="sg-short" key={item.item_id}>
+                  <i className="sg-dot" />
+                  <span>
+                    <b>{item.item_name}</b>
+                    <small>{item.barcode || 'No barcode'} · {showDate(item.expiry_date)} · Qty {item.quantity}</small>
+                  </span>
+                </div>
+              ))}
+              {items.filter((item) => expiresSoon(item.expiry_date)).length === 0 && <p className="meta">Nothing on this scan expires within 6 months.</p>}
+            </div>
+            <div className="sg-actions">
+              <button className="sg-btn sg-btn-navy" type="button" onClick={() => setShortOpen(false)}>Close</button>
+              <button className="sg-btn sg-btn-crimson" type="button" disabled={!items.some((item) => expiresSoon(item.expiry_date))} onClick={downloadShortDates}>Download</button>
             </div>
           </div>
         </div>
