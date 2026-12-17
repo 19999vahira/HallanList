@@ -271,7 +271,13 @@
 .sg-counts b.damage { background: #e10600; }
 
 .sg-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content max-content max-content;
+  justify-content: start;
+  align-content: start;
+  column-gap: 28px;
   margin: 0 12px 8px 16px;
+  padding: 0 20px 8px;
   background: white;
   color: #142033;
   border-radius: 18px;
@@ -279,24 +285,26 @@
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
 }
 .sg-sheet.damage { box-shadow: inset 0 0 0 2px #e10600, 0 18px 40px rgba(0, 0, 0, 0.28); }
+.sg-banner,
+.sg-empty { grid-column: 1 / -1; }
 
 .sg-line,
 .sg-line-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  column-gap: 14px;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   align-items: center;
-  padding: 0 14px;
-  min-height: 40px;
+  padding: 0;
+  min-height: 52px;
 }
 
 .sg-line-head {
   position: sticky;
   top: 0;
   z-index: 1;
-  min-height: 32px;
+  min-height: 40px;
   background: #f6f3ee;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #6b6258;
@@ -312,7 +320,7 @@
   background: transparent;
   color: inherit;
   text-align: left;
-  font-size: 16px;
+  font-size: 22px;
   cursor: pointer;
 }
 .sg-line:hover { background: #faf7f2; }
@@ -325,6 +333,7 @@
   font-weight: 700;
 }
 .sg-line b span {
+  max-width: 34rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -340,15 +349,16 @@
 .sg-dot.off { visibility: hidden; box-shadow: none; }
 .sg-line .barcode,
 .sg-line .expiry {
-  color: #3e4a5c;
-  font-size: 14px;
+  color: #142033;
+  font-size: 22px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .sg-line .qty {
   min-width: 28px;
   font-weight: 800;
-  font-size: 18px;
+  font-size: 26px;
   color: #123a8a;
   text-align: right;
 }
@@ -543,10 +553,13 @@
     grid-template-columns: 1fr 1fr;
     padding: 0 12px 12px;
   }
+  .sg-sheet { column-gap: 16px; }
   .sg-line,
   .sg-line-head {
-    column-gap: 8px;
-    padding: 0 10px;
-    font-size: 14px;
+    padding: 0;
+    font-size: 18px;
   }
+  .sg-line .barcode,
+  .sg-line .expiry { font-size: 18px; }
+  .sg-line .qty { font-size: 22px; }
 }
