@@ -588,6 +588,22 @@ if ('serviceWorker' in navigator) {
     border-radius:6px;cursor:pointer;font-size:13px;font-family:'Inter',sans-serif;
   }
   .btn-amber:hover{background:#ddb752;}
+  .expiry-step-label{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    margin:0 0 8px;font-size:13px;color:var(--text-dim);
+  }
+  .expiry-step-label .btn-ghost{padding:6px 10px;font-size:12px;}
+  .expiry-blocks{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+  .expiry-block{
+    min-width:72px;padding:12px 8px;border:1px solid var(--line);border-radius:8px;
+    background:#fff;color:var(--text);font-size:15px;font-weight:600;cursor:pointer;
+    font-family:'Inter',sans-serif;text-align:center;
+  }
+  .expiry-blocks.years,.expiry-blocks.months{display:grid;grid-template-columns:repeat(6, minmax(0, 1fr));}
+  .expiry-blocks.years .expiry-block,.expiry-blocks.months .expiry-block{min-width:0;width:100%;padding:12px 2px;}
+  .expiry-blocks.days{display:grid;grid-template-columns:repeat(7, minmax(0, 1fr));}
+  .expiry-block.day{min-width:0;width:100%;padding:10px 0;}
+  .expiry-block:hover{border-color:var(--accent);color:var(--accent-dim);}
 
   /* ---- Label Printer ---- */
   .lbl-layout{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:22px;align-items:start;}
@@ -5386,29 +5402,25 @@ if ('serviceWorker' in navigator) {
 
 <!-- SCAN GOODS: EXPIRY DATE + QUANTITY (add or edit) -->
 <div class="modal-backdrop" id="modalGoodsInExpiry">
-  <div class="modal" style="width:400px;">
+  <div class="modal" style="width:520px;max-width:96vw;">
     <h3 id="goodsInExpiryTitle">Expiry &amp; Quantity</h3>
     <p id="goodsInExpiryProduct" style="font-size:20px;font-weight:700;color:var(--text);margin:2px 0 4px;line-height:1.3;"></p>
     <p id="goodsInExpiryMeta" style="font-size:13px;color:var(--text-dim);margin:0 0 14px;"></p>
     <div id="goodsInExpiryDateBlock">
       <label style="font-size:12px;color:var(--text-dim);display:block;margin-bottom:4px;">Expiry date</label>
-      <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <input type="text" inputmode="numeric" id="goodsInExpiryDay" placeholder="DD" autocomplete="off" maxlength="2"
-          style="width:70px;padding:10px;text-align:center;" onkeydown="expiryFieldAdvance(event, 'goodsInExpiryMonth')"
-          oninput="expiryFieldAutoAdvance(this, 2, 'goodsInExpiryMonth')">
-        <input type="text" inputmode="numeric" id="goodsInExpiryMonth" placeholder="MM" autocomplete="off" maxlength="2"
-          style="width:70px;padding:10px;text-align:center;" onkeydown="expiryFieldAdvance(event, 'goodsInExpiryYear')"
-          oninput="expiryFieldAutoAdvance(this, 2, 'goodsInExpiryYear')">
-        <select id="goodsInExpiryYear" aria-label="Year"
-          style="width:100px;padding:10px;text-align:center;"
-          onchange="expiryYearChosen('goodsInQty')"
-          onkeydown="expiryFieldAdvance(event, 'goodsInQty')">
-          <option value="">Year</option>
-        </select>
+      <div id="goodsInExpiryFilled" style="display:none;">
+        <input type="text" id="goodsInExpiryFilledText" readonly aria-label="Chosen expiry date">
+        <button type="button" class="btn-ghost" onclick="goodsInExpiryChange()" style="margin-bottom:12px;">Change date</button>
       </div>
+      <div id="goodsInExpiryPicker"></div>
+      <input type="hidden" id="goodsInExpiryDay" value="">
+      <input type="hidden" id="goodsInExpiryMonth" value="">
+      <input type="hidden" id="goodsInExpiryYear" value="">
     </div>
-    <label style="font-size:12px;color:var(--text-dim);display:block;margin-bottom:4px;">Quantity (singles)</label>
-    <input type="number" id="goodsInQty" min="1" value="1" style="width:100%;padding:10px;margin-bottom:6px;">
+    <div id="goodsInQtyWrap">
+      <label style="font-size:12px;color:var(--text-dim);display:block;margin-bottom:4px;">Quantity (singles)</label>
+      <input type="number" id="goodsInQty" min="1" value="1" style="width:100%;padding:10px;margin-bottom:6px;">
+    </div>
     <div class="errdetail" id="goodsInExpiryErr" style="display:none;"></div>
     <div class="modal-close-row">
       <button class="btn-ghost" onclick="cancelGoodsInExpiry()">Cancel</button>
@@ -21056,12 +21068,10 @@ async function handleGoodsInScannedCode(code){
   }
 }
 
-/* ---- Shared by both expiry entry screens (Goods Scan and Stock Info Quick
-   Add): moves focus to the next field the instant Enter arrives — which is
-   exactly what a barcode scanner sends right after typing a scanned code.
-   So scanning the Day barcode, then Month, then Year lands you straight in
-   Quantity with zero taps on the screen in between. Doesn't interfere with
-   manual typing either — pressing Enter by hand does the same thing. ---- */
+/* ---- Stock Info quick add expiry: moves focus to the next field the instant
+   Enter arrives — which is exactly what a barcode scanner sends right after
+   typing a scanned code. Goods In uses year, month, and day blocks instead,
+   and does not call these. ---- */
 function expiryFieldAdvance(event, nextFieldId){
   if(event.key !== 'Enter') return;
   event.preventDefault();
@@ -21131,12 +21141,125 @@ function buildExpiryDateString(day, month, year, errEl){
   }
   return `${String(y).padStart(4,'0')}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
-/* ---- Expiry date (day/month/year blocks) + quantity — shared by add and edit ---- */
+/* ---- Goods In expiry: this year and the next five years as blocks, then months, then dates.
+   Choosing all three fills the expiry date, and quantity is entered after that.
+   Stock Info quick add keeps its own typed fields. ---- */
 let goodsInDatesDisabled = false;
+let goodsInExpiryStep = 'year';
+let goodsInExpiryExtraYear = null;
+const GOODS_IN_MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function toggleGoodsInDates(){
   const box = document.getElementById('goodsInDisableDates');
   goodsInDatesDisabled = !!(box && box.checked);
   renderGoodsInSessionItems();
+}
+function goodsInExpiryYearChoices(){
+  const start = new Date().getFullYear();
+  const years = [];
+  for(let y = start; y <= start + 5; y++) years.push(y);
+  const extra = goodsInExpiryExtraYear ? parseInt(goodsInExpiryExtraYear, 10) : null;
+  if(extra && !years.includes(extra)){
+    years.push(extra);
+    years.sort((a, b) => a - b);
+  }
+  return years;
+}
+function goodsInExpiryDaysInMonth(year, month){
+  return new Date(year, month, 0).getDate();
+}
+function goodsInExpiryWrite(day, month, year){
+  document.getElementById('goodsInExpiryDay').value = day ? String(parseInt(day, 10)) : '';
+  document.getElementById('goodsInExpiryMonth').value = month ? String(parseInt(month, 10)) : '';
+  document.getElementById('goodsInExpiryYear').value = year ? String(parseInt(year, 10)) : '';
+}
+function goodsInExpiryShowQuantity(show){
+  const wrap = document.getElementById('goodsInQtyWrap');
+  if(wrap) wrap.style.display = show ? '' : 'none';
+}
+function goodsInExpiryBlock(label, onclick, extraClass){
+  return '<button type="button" class="expiry-block' + (extraClass ? ' ' + extraClass : '') + '" onclick="' + onclick + '">' + label + '</button>';
+}
+function renderGoodsInExpiryPicker(){
+  const picker = document.getElementById('goodsInExpiryPicker');
+  const filled = document.getElementById('goodsInExpiryFilled');
+  if(!picker || !filled) return;
+  if(goodsInDatesDisabled){
+    picker.innerHTML = '';
+    picker.style.display = 'none';
+    filled.style.display = 'none';
+    goodsInExpiryShowQuantity(true);
+    return;
+  }
+  const day = document.getElementById('goodsInExpiryDay').value;
+  const month = document.getElementById('goodsInExpiryMonth').value;
+  const year = document.getElementById('goodsInExpiryYear').value;
+  if(goodsInExpiryStep === 'done' && day && month && year){
+    picker.innerHTML = '';
+    picker.style.display = 'none';
+    filled.style.display = '';
+    document.getElementById('goodsInExpiryFilledText').value =
+      String(day).padStart(2, '0') + '/' + String(month).padStart(2, '0') + '/' + year;
+    goodsInExpiryShowQuantity(true);
+    return;
+  }
+  filled.style.display = 'none';
+  picker.style.display = '';
+  goodsInExpiryShowQuantity(false);
+  if(goodsInExpiryStep === 'month' && year){
+    const blocks = GOODS_IN_MONTH_LABELS.map((name, i) => goodsInExpiryBlock(name, 'goodsInExpiryChooseMonth(' + (i + 1) + ')')).join('');
+    picker.innerHTML = '<p class="expiry-step-label"><span>' + year + '</span><button type="button" class="btn-ghost" onclick="goodsInExpiryBackToYears()">Years</button></p><div class="expiry-blocks months">' + blocks + '</div>';
+    return;
+  }
+  if(goodsInExpiryStep === 'day' && year && month){
+    const count = goodsInExpiryDaysInMonth(parseInt(year, 10), parseInt(month, 10));
+    let blocks = '';
+    for(let d = 1; d <= count; d++) blocks += goodsInExpiryBlock(String(d), 'goodsInExpiryChooseDay(' + d + ')', 'day');
+    const label = GOODS_IN_MONTH_LABELS[parseInt(month, 10) - 1] + ' ' + year;
+    picker.innerHTML = '<p class="expiry-step-label"><span>' + label + '</span><button type="button" class="btn-ghost" onclick="goodsInExpiryBackToMonths()">Months</button></p><div class="expiry-blocks days">' + blocks + '</div>';
+    return;
+  }
+  goodsInExpiryStep = 'year';
+  const blocks = goodsInExpiryYearChoices().map(y => goodsInExpiryBlock(String(y), 'goodsInExpiryChooseYear(' + y + ')')).join('');
+  picker.innerHTML = '<p class="expiry-step-label">Choose the year</p><div class="expiry-blocks years">' + blocks + '</div>';
+}
+function goodsInExpiryChooseYear(year){
+  goodsInExpiryWrite('', '', year);
+  goodsInExpiryStep = 'month';
+  document.getElementById('goodsInExpiryErr').style.display = 'none';
+  renderGoodsInExpiryPicker();
+}
+function goodsInExpiryChooseMonth(month){
+  const year = document.getElementById('goodsInExpiryYear').value;
+  goodsInExpiryWrite('', month, year);
+  goodsInExpiryStep = 'day';
+  document.getElementById('goodsInExpiryErr').style.display = 'none';
+  renderGoodsInExpiryPicker();
+}
+function goodsInExpiryChooseDay(day){
+  const year = document.getElementById('goodsInExpiryYear').value;
+  const month = document.getElementById('goodsInExpiryMonth').value;
+  goodsInExpiryWrite(day, month, year);
+  goodsInExpiryStep = 'done';
+  document.getElementById('goodsInExpiryErr').style.display = 'none';
+  renderGoodsInExpiryPicker();
+  setTimeout(() => {
+    const qty = document.getElementById('goodsInQty');
+    if(qty){ qty.focus(); if(qty.select) qty.select(); }
+  }, 40);
+}
+function goodsInExpiryBackToYears(){
+  goodsInExpiryWrite('', '', '');
+  goodsInExpiryStep = 'year';
+  renderGoodsInExpiryPicker();
+}
+function goodsInExpiryBackToMonths(){
+  const year = document.getElementById('goodsInExpiryYear').value;
+  goodsInExpiryWrite('', '', year);
+  goodsInExpiryStep = 'month';
+  renderGoodsInExpiryPicker();
+}
+function goodsInExpiryChange(){
+  goodsInExpiryBackToYears();
 }
 function openGoodsInExpiryModal(isEdit, existingItem){
   goodsInEditingItemId = isEdit ? existingItem.item_id : null;
@@ -21158,13 +21281,22 @@ function openGoodsInExpiryModal(isEdit, existingItem){
   document.getElementById('goodsInRemoveBtn').style.display = isEdit ? 'inline-block' : 'none';
   document.querySelector('#modalGoodsInExpiry .btn-amber').textContent = isEdit ? 'Save' : 'Add';
   const existingParts = isEdit && existingItem.expiry_date ? ukCalendarParts(existingItem.expiry_date) : null;
-  document.getElementById('goodsInExpiryDay').value = existingParts ? String(parseInt(existingParts.day, 10)) : '';
-  document.getElementById('goodsInExpiryMonth').value = existingParts ? String(parseInt(existingParts.month, 10)) : '';
-  fillExpiryYearSelect('goodsInExpiryYear', existingParts ? parseInt(existingParts.year, 10) : null);
+  goodsInExpiryExtraYear = existingParts ? existingParts.year : null;
+  if(existingParts){
+    goodsInExpiryWrite(existingParts.day, existingParts.month, existingParts.year);
+    goodsInExpiryStep = 'done';
+  }else{
+    goodsInExpiryWrite('', '', '');
+    goodsInExpiryStep = 'year';
+  }
   document.getElementById('goodsInQty').value = isEdit ? existingItem.quantity : 1;
   document.getElementById('goodsInExpiryErr').style.display = 'none';
+  renderGoodsInExpiryPicker();
   openModal('modalGoodsInExpiry');
-  setTimeout(() => document.getElementById(goodsInDatesDisabled ? 'goodsInQty' : 'goodsInExpiryDay').focus(), 80);
+  setTimeout(() => {
+    const qty = document.getElementById('goodsInQty');
+    if(qty && qty.offsetParent !== null){ qty.focus(); if(qty.select) qty.select(); }
+  }, 80);
 }
 function editGoodsInItem(itemId){
   const item = goodsInCurrentItems.find(i => i.item_id === itemId);
@@ -21189,6 +21321,11 @@ async function confirmGoodsInExpiry(){
   }else{
     expiryDate = buildExpiryDateString(day, month, year, err);
     if(expiryDate === false) return;
+    if(!expiryDate){
+      err.textContent = 'Pick the expiry date';
+      err.style.display = 'block';
+      return;
+    }
   }
   try{
     if(goodsInEditingItemId){
