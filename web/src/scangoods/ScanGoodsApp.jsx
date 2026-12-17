@@ -64,6 +64,10 @@ export default function ScanGoodsApp() {
   const { sessionId } = useParams();
   const barcodeRef = useRef(null);
   const signOutRef = useRef(() => {});
+  const scanTimer = useRef(null);
+  const scanLock = useRef(false);
+  const pendingScan = useRef('');
+  const lookupRef = useRef(async () => {});
   const [ready, setReady] = useState(false);
   const [token, setToken] = useState('');
   const [user, setUser] = useState(null);
@@ -81,7 +85,6 @@ export default function ScanGoodsApp() {
   const [session, setSession] = useState(null);
   const [items, setItems] = useState([]);
   const [damageMode, setDamageMode] = useState(false);
-  const [barcode, setBarcode] = useState('');
   const [lookupError, setLookupError] = useState('');
   const [choices, setChoices] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -327,13 +330,19 @@ export default function ScanGoodsApp() {
 
   async function lookupCode(code) {
     const trimmed = String(code || '').trim();
-    if (!trimmed || !session) return;
+    if (!trimmed || !session || lockedSession()) return;
+    if (scanLock.current) {
+      pendingScan.current = trimmed;
+      return;
+    }
+    clearTimeout(scanTimer.current);
+    scanLock.current = true;
     setLookupError('');
     setBusy(true);
     try {
       const suppid = session.suppid ? '?suppid=' + encodeURIComponent(session.suppid) : '';
       const data = await call('lookup/' + encodeURIComponent(trimmed) + suppid);
-      setBarcode('');
+      if (barcodeRef.current && barcodeRef.current.value.trim() === trimmed) barcodeRef.current.value = '';
       if (data.items && data.items.length > 1) {
         setChoices(data.items);
         return;
@@ -346,9 +355,26 @@ export default function ScanGoodsApp() {
     } catch (err) {
       if (!err.auth) setLookupError(err.message);
     } finally {
+      scanLock.current = false;
       setBusy(false);
+      const next = pendingScan.current;
+      pendingScan.current = '';
+      if (next && next !== trimmed) lookupRef.current(next);
     }
   }
+
+  function lockedSession() {
+    return !!(entry || choices || searchOpen || confirmFinish || (session && String(session.status || '').toUpperCase() === 'COMPLETED'));
+  }
+
+  function queueScan(value) {
+    clearTimeout(scanTimer.current);
+    const trimmed = String(value || '').trim();
+    if (trimmed.length < 4 || lockedSession()) return;
+    scanTimer.current = setTimeout(() => lookupRef.current(trimmed), 180);
+  }
+
+  lookupRef.current = lookupCode;
 
   async function saveEntry(force) {
     if (!entry) return;
@@ -546,6 +572,7 @@ export default function ScanGoodsApp() {
           <div className="sg-sheet">
             {locked && <div className="sg-banner">This scan is finished. Open it from Finished Scans in the office if it needs changing.</div>}
             {lookupError && <div className="sg-banner">{lookupError}</div>}
+            {!damageMode && (
             <section className="sg-panel">
               <h2>Goods in</h2>
               <div className="sg-line-head"><span>Name</span><span className="barcode">Barcode</span><span>Expiry</span><span>Qty</span></div>
@@ -559,10 +586,12 @@ export default function ScanGoodsApp() {
                 </button>
               ))}
             </section>
+            )}
+            {damageMode && (
             <section className="sg-panel damage">
               <h2>Damages</h2>
               <div className="sg-line-head"><span>Name</span><span className="barcode">Barcode</span><span>Expiry</span><span>Qty</span></div>
-              {damages.length === 0 && <div className="sg-empty">No damaged products. Use the Damages button, then scan, type a barcode, or search the name.</div>}
+              {damages.length === 0 && <div className="sg-empty">Scan a damaged barcode, or search the name. It opens as soon as the code is read.</div>}
               {damages.map((item) => (
                 <button className="sg-line" type="button" key={item.item_id} onClick={() => openEntry(null, 'DAMAGE', item)}>
                   <b>{item.item_name}</b>
@@ -572,18 +601,18 @@ export default function ScanGoodsApp() {
                 </button>
               ))}
             </section>
+            )}
           </div>
-          <form className={'sg-scanbar' + (damageMode ? ' damage' : '')} onSubmit={(event) => { event.preventDefault(); lookupCode(barcode); }}>
+          <form className={'sg-scanbar' + (damageMode ? ' damage' : '')} onSubmit={(event) => { event.preventDefault(); clearTimeout(scanTimer.current); lookupRef.current(barcodeRef.current ? barcodeRef.current.value : ''); }}>
             <label>{damageMode ? 'Damaged product' : 'Goods in'}
               <input
                 ref={barcodeRef}
-                value={barcode}
                 disabled={locked}
-                placeholder={damageMode ? 'Scan or type a damaged barcode' : 'Scan or type a barcode'}
-                onChange={(event) => setBarcode(event.target.value)}
+                autoComplete="off"
+                placeholder={damageMode ? 'Scan a damaged barcode' : 'Scan a barcode'}
+                onChange={(event) => queueScan(event.target.value)}
               />
             </label>
-            <button className="sg-btn sg-btn-blue" type="submit" disabled={locked || busy}>Look up</button>
           </form>
           <aside className="sg-rail">
             <button className="sg-btn sg-btn-blue" type="button" disabled={locked} onClick={() => { setDamageMode(false); barcodeRef.current && barcodeRef.current.focus(); }}>Scan</button>
