@@ -1653,7 +1653,7 @@ if ('serviceWorker' in navigator) {
       <a class="navbtn" href="../" style="text-decoration:none;display:inline-flex;align-items:center;">← Hallan Portal</a>
       <button class="navbtn" onclick="goHome()">Home</button>
       <button class="navbtn" id="frontSheetNavBtn" onclick="openFrontSheet()" style="display:none;">Front Sheet</button>
-      <button class="navbtn" onclick="showFinal()">Final List</button>
+      <button class="navbtn" onclick="closeWarehouseList()">Close List</button>
       <span class="mono whoami" id="portalWhoAmI"></span>
       <button class="navbtn nav-signout" onclick="portalSignOut()">Sign out</button>
     </nav>
@@ -2863,7 +2863,7 @@ if ('serviceWorker' in navigator) {
     <div class="hero">
       <div class="eyebrow">Bulk Storage</div>
       <h2>Warehouse List</h2>
-      <p>Continue the list already in progress, or start a fresh one.</p>
+      <p>Continue the list already in progress, close it, or open one from the last 3 days.</p>
     </div>
     <div class="catgrid">
       <div class="bincard" onclick="continueWarehouseList()">
@@ -2873,6 +2873,10 @@ if ('serviceWorker' in navigator) {
       <div class="bincard" onclick="createNewWarehouseList()">
         <h4>🆕 Create New List</h4>
         <div class="count">Resets every quantity to 0 — items stay, ready to count again</div>
+      </div>
+      <div class="bincard" onclick="openClosedWarehouseLists()">
+        <h4>📁 Closed Lists</h4>
+        <div class="count">Lists closed in the last 3 days. Older lists are removed. Print or download from inside a list.</div>
       </div>
       <div class="bincard" style="--tile-color:#dc2626;" onclick="openWarehouseDamageHub()">
         <h4>🗂️ Damage Logs</h4>
@@ -2885,6 +2889,42 @@ if ('serviceWorker' in navigator) {
         <div class="count" id="warehouseGoodsInOpenCount" style="margin-top:4px;"></div>
       </div>
     </div>
+  </div>
+
+  <div id="view-warehouse-closed-lists" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openListType('WAREHOUSE')">Warehouse List</button><span class="sep">/</span>
+      <span class="current">Closed Lists</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Bulk Storage</div>
+      <h2>Closed Lists</h2>
+      <p>Lists closed in the last 3 days. Anything older is removed.</p>
+    </div>
+    <div class="catgrid" id="closedWarehouseListsGrid"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div id="view-warehouse-closed-detail" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openListType('WAREHOUSE')">Warehouse List</button><span class="sep">/</span>
+      <button onclick="openClosedWarehouseLists()">Closed Lists</button><span class="sep">/</span>
+      <span class="current" id="closedWarehouseCrumb">Closed list</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Closed list</div>
+      <h2 id="closedWarehouseTitle">Closed list</h2>
+      <p id="closedWarehouseWhen"></p>
+    </div>
+    <div class="actionbar no-print">
+      <span class="mono" id="closedWarehouseMeta" style="color:var(--text-dim);font-size:12px;"></span>
+      <div style="display:flex;gap:10px;">
+        <button class="btn-ghost" onclick="window.print()">Print</button>
+        <button class="btn-amber" onclick="downloadClosedWarehouseListPDF()">Download PDF</button>
+      </div>
+    </div>
+    <div id="closedWarehouseContent"></div>
   </div>
 
   <div id="view-warehouse-goods-in" class="view">
@@ -8554,6 +8594,139 @@ async function createNewWarehouseList(){
     loadCategories();
   }catch(e){
     toast('Could not start a new list');
+    console.error(e);
+  }
+}
+let closedWarehouseDetail = null;
+async function closeWarehouseList(){
+  if(!confirm('Close this warehouse list? It will move to Closed Lists, and every quantity will go back to 0.')) return;
+  try{
+    const data = await apiPost('categories/close-warehouse-list/', {});
+    toast('List closed');
+    if(data && data.closed_id) openClosedWarehouseList(data.closed_id);
+    else openClosedWarehouseLists();
+  }catch(e){
+    toast(e.message || 'Could not close the list');
+    console.error(e);
+  }
+}
+function openClosedWarehouseLists(){
+  showView('view-warehouse-closed-lists');
+  loadClosedWarehouseLists();
+}
+async function loadClosedWarehouseLists(){
+  const grid = document.getElementById('closedWarehouseListsGrid');
+  grid.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const data = await apiGet('categories/closed-warehouse-lists/');
+    const lists = data.items || [];
+    if(lists.length === 0){
+      grid.innerHTML = '<div class="empty-hint">No closed lists from the last 3 days.</div>';
+      return;
+    }
+    grid.innerHTML = '';
+    lists.forEach(list => {
+      const card = document.createElement('div');
+      card.className = 'bincard';
+      card.onclick = () => openClosedWarehouseList(list.closed_id);
+      const when = list.created_at ? ukDateTimeString(new Date(list.created_at)) : '';
+      const count = Number(list.line_count) || 0;
+      card.innerHTML = '<h4>' + escapeHtml(when || 'Closed list') + '</h4>'
+        + '<div class="count">' + count + ' item' + (count === 1 ? '' : 's') + '</div>';
+      grid.appendChild(card);
+    });
+  }catch(e){
+    grid.innerHTML = '<div class="loading" style="color:var(--danger)">Could not load closed lists.</div>' + errDetailHtml(e);
+    console.error(e);
+  }
+}
+async function openClosedWarehouseList(id){
+  showView('view-warehouse-closed-detail');
+  closedWarehouseDetail = null;
+  document.getElementById('closedWarehouseContent').innerHTML = '<div class="loading">Loading…</div>';
+  document.getElementById('closedWarehouseMeta').textContent = '';
+  try{
+    const data = await apiGet('categories/closed-warehouse-lists/' + id + '/');
+    closedWarehouseDetail = data;
+    renderClosedWarehouseDetail();
+  }catch(e){
+    document.getElementById('closedWarehouseContent').innerHTML = '<div class="loading" style="color:var(--danger)">Could not open this closed list.</div>' + errDetailHtml(e);
+    console.error(e);
+  }
+}
+function renderClosedWarehouseDetail(){
+  const data = closedWarehouseDetail;
+  const content = document.getElementById('closedWarehouseContent');
+  if(!data){ content.innerHTML = ''; return; }
+  const when = data.created_at ? ukDateTimeString(new Date(data.created_at)) : '';
+  document.getElementById('closedWarehouseTitle').textContent = when || 'Closed list';
+  document.getElementById('closedWarehouseCrumb').textContent = when || 'Closed list';
+  document.getElementById('closedWarehouseWhen').textContent = 'Closed ' + (when || '');
+  const categories = data.categories || [];
+  const lines = categories.reduce((sum, cat) => sum + ((cat.items || []).length), 0);
+  document.getElementById('closedWarehouseMeta').textContent = categories.length + ' categories · ' + lines + ' line items';
+  if(lines === 0){
+    content.innerHTML = '<div class="empty-hint">This closed list has no items.</div>';
+    return;
+  }
+  content.innerHTML = '';
+  categories.forEach(cat => {
+    const block = document.createElement('div');
+    block.className = 'catblock';
+    const rows = (cat.items || []).map(it => `
+      <tr>
+        <td>${escapeHtml(it.item_name)}</td>
+        <td class="qtycell">${it.qty_required}</td>
+        <td class="qtycell">${it.stock_available === null || it.stock_available === undefined ? '—' : it.stock_available}</td>
+      </tr>`).join('');
+    block.innerHTML = `
+      <h3>${escapeHtml(cat.name || 'Category')}</h3>
+      <table class="finaltable">
+        <thead><tr><th>Item</th><th class="qtycell">Qty required</th><th class="qtycell">Stock available</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+    content.appendChild(block);
+  });
+}
+function downloadClosedWarehouseListPDF(){
+  const data = closedWarehouseDetail;
+  if(!data){ toast('Open a closed list first'); return; }
+  try{
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const when = data.created_at ? ukDateTimeString(new Date(data.created_at)) : '';
+    doc.setFontSize(16);
+    doc.text('Hallan Cash & Carry — Closed warehouse list', 14, 18);
+    doc.setFontSize(10);
+    doc.setTextColor(120);
+    doc.text('Closed ' + when, 14, 24);
+    let y = 32;
+    (data.categories || []).forEach(cat => {
+      const rows = (cat.items || []).map(it => [
+        it.item_name,
+        String(it.qty_required),
+        it.stock_available === null || it.stock_available === undefined ? '—' : String(it.stock_available),
+        it.location || ''
+      ]);
+      if(y > 260){ doc.addPage(); y = 20; }
+      doc.setFontSize(12);
+      doc.setTextColor(20);
+      doc.text(cat.name || 'Category', 14, y);
+      doc.autoTable({
+        startY: y + 3,
+        head: [['Item', 'Qty required', 'Stock available', 'Location']],
+        body: rows,
+        theme: 'grid',
+        headStyles: { fillColor: [30,34,42] },
+        styles: { fontSize: 9 },
+        margin: { left: 14, right: 14 }
+      });
+      y = doc.lastAutoTable.finalY + 12;
+    });
+    const day = data.created_at ? new Date(data.created_at).toISOString().slice(0,10) : 'list';
+    doc.save('hallan-closed-warehouse-list-' + day + '.pdf');
+  }catch(e){
+    toast('Could not generate PDF');
     console.error(e);
   }
 }
