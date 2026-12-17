@@ -21762,10 +21762,23 @@ function downloadGoodsInShortDates(){
 function downloadScanGoodsCsv(){
   const goodItems = goodsInCurrentItems.filter(it => !goodsInItemIsDamage(it));
   if(goodItems.length === 0){ toast('The CSV is good stock only, and this scan has none'); return; }
+  const grouped = new Map();
+  goodItems.forEach(it => {
+    const name = String(it.item_name || '').trim();
+    const key = name.toLowerCase();
+    const qty = Number(it.quantity) || 0;
+    const existing = grouped.get(key);
+    if(existing){
+      existing.quantity += qty;
+      if(!existing.barcode && it.barcode) existing.barcode = it.barcode;
+    }else{
+      grouped.set(key, { name: name || it.item_name, barcode: it.barcode || '', quantity: qty });
+    }
+  });
   downloadCSV(
     'goods-in-' + goodsInCurrentSession.supplier_name.replace(/[^a-z0-9]+/gi, '-') + '.csv',
     ['Name', 'Quantity (singles)', 'Barcode'],
-    goodItems.map(it => [it.item_name, it.quantity, it.barcode || ''])
+    Array.from(grouped.values()).map(it => [it.name, it.quantity, it.barcode || ''])
   );
 }
 /* ---- Finish: marks the session complete only. Separate from downloading —
