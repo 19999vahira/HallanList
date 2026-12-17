@@ -97,6 +97,7 @@ import PickingScanGoodsHubPage from './screens/scan-goods-hub.jsx';
 import PickingScanGoodsExistingPage from './screens/scan-goods-existing.jsx';
 import PickingScanGoodsFinishedPage from './screens/scan-goods-finished.jsx';
 import PickingScanGoodsSessionPage from './screens/scan-goods-session.jsx';
+import PickingScanGoodsUsersPage from './screens/scan-goods-users.jsx';
 import PickingReturnsHubPage from './screens/returns-hub.jsx';
 import PickingReturnsScanPage from './screens/returns-scan.jsx';
 import PickingReturnsAdjustmentsPage from './screens/returns-adjustments.jsx';
@@ -217,6 +218,7 @@ export const pickingRoutes = [
   { path: '/picking/invoices/scan/existing', viewId: 'view-scan-goods-existing', Page: PickingScanGoodsExistingPage },
   { path: '/picking/invoices/scan/finished', viewId: 'view-scan-goods-finished', Page: PickingScanGoodsFinishedPage },
   { path: '/picking/invoices/scan/session', viewId: 'view-scan-goods-session', Page: PickingScanGoodsSessionPage },
+  { path: '/picking/invoices/scan/users', viewId: 'view-scan-goods-users', Page: PickingScanGoodsUsersPage },
   { path: '/picking/returns', viewId: 'view-returns-hub', Page: PickingReturnsHubPage },
   { path: '/picking/returns/scan', viewId: 'view-returns-scan', Page: PickingReturnsScanPage },
   { path: '/picking/returns/adjustments', viewId: 'view-returns-adjustments', Page: PickingReturnsAdjustmentsPage },
