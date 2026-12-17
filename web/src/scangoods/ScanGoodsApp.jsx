@@ -35,6 +35,11 @@ async function scanApi(path, { method = 'GET', body, token } = {}) {
     error.idle = !!data.idle;
     throw error;
   }
+  if (res.status === 403 && data.ipNotAllowed) {
+    const error = new Error(data.error || 'This portal cannot be used from this network. Ask an admin to add it.');
+    error.ipNotAllowed = true;
+    throw error;
+  }
   if (!res.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 }
@@ -156,7 +161,7 @@ export default function ScanGoodsApp() {
       })
       .catch((err) => {
         sessionStorage.removeItem(TOKEN_KEY);
-        setNotice(err.idle ? err.message : '');
+        setNotice(err.idle || err.ipNotAllowed ? err.message : '');
         setReady(true);
       });
   }, []);
