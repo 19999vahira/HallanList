@@ -320,7 +320,7 @@ export default function ScanGoodsApp() {
       month,
       day,
       step: editing || (year && month && day) ? 'qty' : 'year',
-      quantity: existing ? String(existing.quantity) : '1',
+      quantity: existing ? String(existing.quantity) : '',
       error: '',
     });
     setChoices(null);
@@ -721,15 +721,18 @@ function EntrySheet({ entry, busy, onChange, onSave, onRemove, onClose }) {
       if (key === 'C') quantity = '';
       else if (key === 'B') quantity = quantity.slice(0, -1);
       else if (quantity.length < 6) quantity = (quantity === '0' ? '' : quantity) + key;
-      return { ...current, quantity: quantity || '0', error: '' };
+      return { ...current, quantity, error: '' };
     });
   }
 
   function changeQty(delta) {
-    onChange({
-      ...entry,
-      quantity: String(Math.max(1, (parseInt(entry.quantity, 10) || 0) + delta)),
-    });
+    const current = parseInt(entry.quantity, 10);
+    if (!current) {
+      onChange({ ...entry, quantity: delta > 0 ? '1' : '' });
+      return;
+    }
+    const next = current + delta;
+    onChange({ ...entry, quantity: next < 1 ? '' : String(next) });
   }
 
   return (
@@ -782,7 +785,7 @@ function EntrySheet({ entry, busy, onChange, onSave, onRemove, onClose }) {
             </div>
             <div className="sg-qtyrow">
               <button type="button" onClick={() => changeQty(-1)}>-</button>
-              <strong>{entry.quantity || '0'}</strong>
+              <strong>{entry.quantity}</strong>
               <button type="button" onClick={() => changeQty(1)}>+</button>
             </div>
             <div className="sg-keys">
