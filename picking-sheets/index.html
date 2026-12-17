@@ -4322,7 +4322,35 @@ if ('serviceWorker' in navigator) {
         <h4>✅ Finished Scans</h4>
         <div class="count">View or restore a completed scan</div>
       </div>
+      <div class="bincard" onclick="openScanGoodsUsers()">
+        <h4>👤 Scan users</h4>
+        <div class="count" id="scanGoodsUserCount">User id and password for the shop screen</div>
+      </div>
     </div>
+  </div>
+
+  <!-- SCAN GOODS: SHOP USERS (portal.hallans.co.uk/scangoods) -->
+  <div id="view-scan-goods-users" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="openInvoices()">Invoices</button><span class="sep">/</span>
+      <button onclick="openScanGoodsHub()">Scan Goods</button><span class="sep">/</span>
+      <span class="current">Scan users</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Receive</div>
+      <h2>Scan users</h2>
+      <p>User id and password for portal.hallans.co.uk/scangoods. Each person is signed out after 15 minutes of inactivity. Their name is stored on every goods in they start.</p>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:10px;">
+      <input id="scanUserUsername" placeholder="User id" autocomplete="off" style="padding:10px;" onkeydown="if(event.key==='Enter') createScanGoodsUser()">
+      <input id="scanUserName" placeholder="Person's name" autocomplete="off" style="padding:10px;" onkeydown="if(event.key==='Enter') createScanGoodsUser()">
+      <input id="scanUserPassword" type="password" placeholder="Password" autocomplete="new-password" style="padding:10px;" onkeydown="if(event.key==='Enter') createScanGoodsUser()">
+      <input id="scanUserPassword2" type="password" placeholder="Confirm password" autocomplete="new-password" style="padding:10px;" onkeydown="if(event.key==='Enter') createScanGoodsUser()">
+    </div>
+    <button class="btn-amber" onclick="createScanGoodsUser()">Create user</button>
+    <div class="errdetail" id="scanUserErr" style="display:none;margin-top:8px;"></div>
+    <div id="scanGoodsUsersList" style="margin-top:14px;"><div class="loading">Loading…</div></div>
   </div>
 
   <!-- SCAN GOODS: LIST OF OPEN (UNFINISHED) SESSIONS -->
@@ -20927,6 +20955,85 @@ function openScanGoodsHub(){
     const n = (data.sessions || []).length;
     countEl.textContent = n === 0 ? 'Nothing in progress' : (n + ' scan' + (n === 1 ? '' : 's') + ' in progress');
   }).catch(() => { countEl.textContent = 'Continue a scan that hasn\'t been finished yet'; });
+  apiGet('goods-in/scan-users').then(data => {
+    const el = document.getElementById('scanGoodsUserCount');
+    if(!el) return;
+    const n = (data.users || []).length;
+    el.textContent = n === 0 ? 'No users yet — create a user id and password' : (n + ' user' + (n === 1 ? '' : 's') + ' can sign in on the shop screen');
+  }).catch(() => {});
+}
+
+function scanGoodsPersonCell(s){
+  const userLine = s.scan_username
+    ? '<div style="font-size:12px;color:var(--text-dim);">User ' + escapeHtml(s.scan_username) + '</div>'
+    : '';
+  return '<div class="preq" style="min-width:160px;text-align:left;white-space:normal;">' +
+    '<div style="font-size:11px;color:var(--text-dim);">Name / person</div>' +
+    '<div>' + escapeHtml(s.scanned_by || '—') + '</div>' + userLine + '</div>';
+}
+
+function openScanGoodsUsers(){
+  showView('view-scan-goods-users');
+  loadScanGoodsUsers();
+}
+async function loadScanGoodsUsers(){
+  const box = document.getElementById('scanGoodsUsersList');
+  box.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const data = await apiGet('goods-in/scan-users');
+    const users = data.users || [];
+    if(users.length === 0){
+      box.innerHTML = '<div class="empty-hint">No scan users yet. Create one above, then they can sign in at portal.hallans.co.uk/scangoods.</div>';
+      return;
+    }
+    box.innerHTML = users.map(u => `
+      <div class="pickrow">
+        <div class="pickinfo">
+          <div class="pname">${escapeHtml(u.display_name)}</div>
+          <div class="pbarcode">User id ${escapeHtml(u.username)}</div>
+        </div>
+        <button class="btn-ghost" onclick="removeScanGoodsUser(${u.user_id}, ${jsArg(u.display_name)})">Remove</button>
+      </div>
+    `).join('');
+  }catch(e){
+    box.innerHTML = '<div class="empty-hint" style="color:var(--danger)">Could not load users</div>';
+    console.error(e);
+  }
+}
+async function createScanGoodsUser(){
+  const err = document.getElementById('scanUserErr');
+  err.style.display = 'none';
+  const username = document.getElementById('scanUserUsername').value.trim();
+  const name = document.getElementById('scanUserName').value.trim();
+  const password = document.getElementById('scanUserPassword').value;
+  const confirmPassword = document.getElementById('scanUserPassword2').value;
+  if(!username){ err.textContent = 'Enter a user id'; err.style.display = 'block'; return; }
+  if(!name){ err.textContent = 'Enter the person\'s name'; err.style.display = 'block'; return; }
+  if(password.length < 4){ err.textContent = 'Password must be at least 4 characters'; err.style.display = 'block'; return; }
+  if(password !== confirmPassword){ err.textContent = 'Password and confirm password do not match'; err.style.display = 'block'; return; }
+  try{
+    await apiPost('goods-in/scan-users', { username, name, password });
+    document.getElementById('scanUserUsername').value = '';
+    document.getElementById('scanUserName').value = '';
+    document.getElementById('scanUserPassword').value = '';
+    document.getElementById('scanUserPassword2').value = '';
+    toast('User created');
+    loadScanGoodsUsers();
+  }catch(e){
+    err.textContent = (e.body && e.body.error) || e.message || 'Could not create that user';
+    err.style.display = 'block';
+  }
+}
+async function removeScanGoodsUser(id, name){
+  if(!confirm('Remove ' + name + '? They will not be able to sign in on the shop scan screen.')) return;
+  try{
+    await apiDelete('goods-in/scan-users/' + id);
+    toast('User removed');
+    loadScanGoodsUsers();
+  }catch(e){
+    toast('Could not remove that user');
+    console.error(e);
+  }
 }
 
 /* ---- Continue Existing Scan: list of open sessions ---- */
@@ -20947,8 +21054,9 @@ async function openScanGoodsExistingList(){
       <div class="pickrow">
         <div class="pickinfo" style="cursor:pointer;" onclick="resumeGoodsInSession(${s.session_id})">
           <div class="pname">${escapeHtml(s.supplier_name)}</div>
-          <div class="pbarcode">Scanned by ${escapeHtml(s.scanned_by)} — started ${ukDateTimeString(new Date(s.started_at))}</div>
+          <div class="pbarcode">Started ${ukDateTimeString(new Date(s.started_at))}</div>
         </div>
+        ${scanGoodsPersonCell(s)}
         <div class="preq">${s.item_count} item${s.item_count === 1 ? '' : 's'}</div>
         <a href="#" title="Delete this scan" style="color:var(--danger);margin-left:12px;" onclick="event.preventDefault(); deleteGoodsInSession(${s.session_id}, 'open')">✕</a>
       </div>
@@ -20975,8 +21083,9 @@ async function openScanGoodsFinishedList(){
       <div class="pickrow">
         <div class="pickinfo" style="cursor:pointer;" onclick="resumeGoodsInSession(${s.session_id})">
           <div class="pname">${escapeHtml(s.supplier_name)}</div>
-          <div class="pbarcode">Scanned by ${escapeHtml(s.scanned_by)} — finished ${s.completed_at ? ukDateTimeString(new Date(s.completed_at)) : ''}</div>
+          <div class="pbarcode">Finished ${s.completed_at ? ukDateTimeString(new Date(s.completed_at)) : ''}</div>
         </div>
+        ${scanGoodsPersonCell(s)}
         <div class="preq">${s.item_count} item${s.item_count === 1 ? '' : 's'}</div>
         <div class="preq" style="min-width:150px;text-align:left;">
           <div style="font-size:11px;color:var(--text-dim);">Finished by</div>
@@ -21120,30 +21229,42 @@ function openScanGoodsSessionView(){
   document.getElementById('scanGoodsSessionEyebrow').textContent = 'Receive';
   document.getElementById('scanGoodsSessionTitle').textContent = s.supplier_name;
   document.getElementById('scanGoodsSessionSub').textContent =
-    'Scanned by ' + s.scanned_by + ' — started ' + ukDateTimeString(new Date(s.started_at));
+    'Scanned by ' + s.scanned_by + (s.scan_username ? ' (' + s.scan_username + ')' : '') + ' — started ' + ukDateTimeString(new Date(s.started_at));
   showView('view-scan-goods-session');
   renderGoodsInSessionItems();
 }
+function goodsInItemIsDamage(it){
+  return String(it.line_kind || 'GOOD').toUpperCase() === 'DAMAGE';
+}
 function renderGoodsInSessionItems(){
+  const damages = goodsInCurrentItems.filter(goodsInItemIsDamage);
+  const goods = goodsInCurrentItems.filter(it => !goodsInItemIsDamage(it));
   document.getElementById('scanGoodsSessionCount').textContent =
-    goodsInCurrentItems.length + ' item' + (goodsInCurrentItems.length === 1 ? '' : 's') + ' scanned';
+    goods.length + ' good' + (goods.length === 1 ? '' : 's') +
+    (damages.length ? (', ' + damages.length + ' damaged') : '');
   const box = document.getElementById('scanGoodsSessionResults');
   if(goodsInCurrentItems.length === 0){
     box.innerHTML = '<div class="empty-hint">No items scanned yet. Tap "Scan Barcode" to start.</div>';
     return;
   }
-  box.innerHTML = goodsInCurrentItems.map(it => `
+  const row = (it) => {
+    const damage = goodsInItemIsDamage(it);
+    return `
     <div class="pickrow" style="cursor:pointer;" onclick="editGoodsInItem(${it.item_id})">
       <div class="pickinfo">
+        ${damage ? '<div style="font-size:12px;font-weight:800;color:#b91c1c;letter-spacing:.04em;">DAMAGE</div>' : ''}
         <div class="pname">${escapeHtml(it.item_name)}</div>
         <div class="pbarcode">${it.barcode ? ('#' + escapeHtml(it.barcode)) : 'No barcode'}${it.pack_size ? (' — Pack: ' + escapeHtml(it.pack_size)) : ''}</div>
         ${goodsInDatesDisabled ? '' : `<div style="font-size:13px;font-weight:700;color:${it.expiry_date ? 'var(--text)' : 'var(--text-dim)'};margin-top:2px;">
           Exp: ${it.expiry_date ? ukDateOnlyString(it.expiry_date) : 'Not set'}
         </div>`}
       </div>
-      <div class="preq" style="white-space:normal;">Quantity (singles) ${it.quantity}</div>
-    </div>
-  `).join('');
+      <div class="preq" style="white-space:normal;">${damage ? 'Damaged qty' : 'Quantity (singles)'} ${it.quantity}</div>
+    </div>`;
+  };
+  box.innerHTML =
+    goods.map(row).join('') +
+    (damages.length ? '<div class="hero" style="margin:18px 0 8px;"><div class="eyebrow">Damages</div><h2 style="font-size:22px;">Damaged products</h2></div>' + damages.map(row).join('') : '');
 }
 
 /* ---- Barcode scanning within a session (mirrors openScanner/handleScannedCode) ---- */
@@ -21508,7 +21629,7 @@ async function confirmGoodsInExpiry(){
     } else {
       const p = goodsInPendingProduct;
       const already = goodsInCurrentItems
-        .filter(i => String(i.stockid) === String(p.stockid))
+        .filter(i => String(i.stockid) === String(p.stockid) && !goodsInItemIsDamage(i))
         .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
       if(already > 0){
         const ok = confirm('This item had already been added qty ' + already + '. You sure you want to add qty ' + qty + ' more?');
@@ -21558,11 +21679,12 @@ async function removeGoodsInItem(){
 /* ---- Download CSV: can be done any time, as many times as needed — doesn't
    touch the session's status, so downloading doesn't count as finishing. ---- */
 function downloadScanGoodsCsv(){
-  if(goodsInCurrentItems.length === 0){ toast('Scan at least one item first'); return; }
+  const goodItems = goodsInCurrentItems.filter(it => !goodsInItemIsDamage(it));
+  if(goodItems.length === 0){ toast('The CSV is good stock only, and this scan has none'); return; }
   downloadCSV(
     'goods-in-' + goodsInCurrentSession.supplier_name.replace(/[^a-z0-9]+/gi, '-') + '.csv',
     ['Name', 'Quantity (singles)', 'Barcode'],
-    goodsInCurrentItems.map(it => [it.item_name, it.quantity, it.barcode || ''])
+    goodItems.map(it => [it.item_name, it.quantity, it.barcode || ''])
   );
 }
 /* ---- Finish: marks the session complete only. Separate from downloading —

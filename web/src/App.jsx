@@ -9,6 +9,7 @@ import RotaClockPage from './rota/RotaClockPage';
 import RotaScheduleLayout, { RotaTab } from './rota/RotaScheduleLayout';
 import TimesheetPage from './timesheet/TimesheetPage';
 import { pickingRoutes } from './picking/registry.jsx';
+import ScanGoodsApp from './scangoods/ScanGoodsApp';
 import { staffRoutes } from './staff/registry.jsx';
 import { managementRoutes } from './management/registry.jsx';
 
@@ -20,6 +21,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/scangoods" element={<ScanGoodsApp />} />
+      <Route path="/scangoods/session/:sessionId" element={<ScanGoodsApp />} />
       <Route path="/timesheet" element={<TimesheetPage />} />
       <Route path="/rota" element={<RotaLoginPage />} />
       <Route path="/rota/clock" element={<RotaClockPage />} />
