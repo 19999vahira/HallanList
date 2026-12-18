@@ -335,6 +335,7 @@ export default function ScanGoodsApp() {
         name: existing.item_name,
         barcode: existing.barcode,
         pack_size: existing.pack_size,
+        current_stock: existing.current_stock,
       },
       kind: existing ? (isDamage(existing) ? 'DAMAGE' : 'GOOD') : kind,
       itemId: existing ? existing.item_id : null,
@@ -801,6 +802,7 @@ function EntrySheet({ entry, busy, onChange, onSave, onRemove, onClose }) {
           {entry.product.barcode || 'No barcode'}
           {damage ? ' · Damaged quantity' : ' · Goods in'}
         </p>
+        <p className="sg-stock">Current stock: {entry.product.current_stock === null || entry.product.current_stock === undefined || entry.product.current_stock === '' ? '—' : entry.product.current_stock}</p>
         {entry.error && <div className="sg-error">{entry.error}</div>}
         {entry.step !== 'qty' && (
           <>

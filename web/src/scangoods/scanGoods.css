@@ -440,7 +440,8 @@
 }
 .sg-short b { display: block; font-size: 16px; }
 .sg-short small { color: #6b6258; }
-.sg-overlay-card .meta { color: #52617a; margin: 0 0 12px; font-weight: 700; }
+.sg-overlay-card .meta { color: #52617a; margin: 0 0 4px; font-weight: 700; }
+.sg-stock { margin: 0 0 12px; font-size: 18px; font-weight: 800; }
 
 .sg-date-now { margin: 0 0 12px; font-size: 20px; font-weight: 800; }
 .sg-date-block { margin-bottom: 4px; }
