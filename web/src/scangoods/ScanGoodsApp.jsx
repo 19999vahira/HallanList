@@ -769,6 +769,9 @@ function EntrySheet({ entry, busy, onChange, onSave, onRemove, onClose }) {
   for (let year = start; year <= start + 5; year += 1) years.push(year);
   if (entry.year && !years.includes(entry.year)) years.unshift(entry.year);
   const dayCount = entry.year && entry.month ? daysInMonth(entry.year, entry.month) : 31;
+  const expiryLine = entry.year && entry.month
+    ? MONTHS[entry.month - 1] + ' ' + entry.year + ' — pick the day'
+    : (entry.year ? entry.year + ' — pick the month' : 'Pick the year, then the month, then the day');
 
   function pressQty(key) {
     onChange((current) => {
@@ -799,43 +802,47 @@ function EntrySheet({ entry, busy, onChange, onSave, onRemove, onClose }) {
           {damage ? ' · Damaged quantity' : ' · Goods in'}
         </p>
         {entry.error && <div className="sg-error">{entry.error}</div>}
-        {entry.step === 'year' && (
-          <>
-            <div className="sg-step">Choose the year {damage && <button className="sg-btn sg-btn-navy" type="button" onClick={() => onChange({ ...entry, year: null, month: null, day: null, step: 'qty', error: '' })}>No date</button>}</div>
-            <div className="sg-chips">
-              {years.map((year) => (
-                <button type="button" key={year} onClick={() => onChange({ ...entry, year, month: null, day: null, step: 'month', error: '' })}>{year}</button>
-              ))}
-            </div>
-          </>
-        )}
-        {entry.step === 'month' && (
-          <>
-            <div className="sg-step"><span>{entry.year}</span><button className="sg-btn sg-btn-navy" type="button" onClick={() => onChange({ ...entry, step: 'year' })}>Years</button></div>
-            <div className="sg-chips months">
-              {MONTHS.map((name, index) => (
-                <button type="button" key={name} onClick={() => onChange({ ...entry, month: index + 1, day: null, step: 'day', error: '' })}>{name}</button>
-              ))}
-            </div>
-          </>
-        )}
-        {entry.step === 'day' && (
+        {entry.step !== 'qty' && (
           <>
             <div className="sg-step">
-              <span>{MONTHS[entry.month - 1]} {entry.year}</span>
-              <button className="sg-btn sg-btn-navy" type="button" onClick={() => onChange({ ...entry, step: 'month' })}>Months</button>
+              <span>Expiry</span>
+              {damage && <button className="sg-btn sg-btn-navy" type="button" onClick={() => onChange({ ...entry, year: null, month: null, day: null, step: 'qty', error: '' })}>No date</button>}
             </div>
-            <div className="sg-chips days">
-              {Array.from({ length: dayCount }, (_, index) => index + 1).map((day) => (
-                <button type="button" key={day} onClick={() => onChange({ ...entry, day, step: 'qty', error: '' })}>{day}</button>
-              ))}
+            <p className="sg-date-now">{expiryLine}</p>
+            <div className="sg-date-block">
+              <div className="sg-date-label">Year</div>
+              <div className="sg-chips">
+                {years.map((year) => (
+                  <button type="button" key={year} className={entry.year === year ? 'sg-on' : ''} onClick={() => onChange({ ...entry, year, month: null, day: null, step: 'year', error: '' })}>{year}</button>
+                ))}
+              </div>
+            </div>
+            <div className="sg-date-block">
+              <div className="sg-date-label">Month</div>
+              <div className="sg-chips months">
+                {MONTHS.map((name, index) => (
+                  <button type="button" key={name} className={entry.month === index + 1 ? 'sg-on' : ''} disabled={!entry.year} onClick={() => onChange({ ...entry, month: index + 1, day: null, step: 'year', error: '' })}>{name}</button>
+                ))}
+              </div>
+            </div>
+            <div className="sg-date-block">
+              <div className="sg-date-label">Day</div>
+              {entry.year && entry.month ? (
+                <div className="sg-chips days">
+                  {Array.from({ length: dayCount }, (_, index) => index + 1).map((day) => (
+                    <button type="button" key={day} className={entry.day === day ? 'sg-on' : ''} onClick={() => onChange({ ...entry, day, step: 'qty', error: '' })}>{day}</button>
+                  ))}
+                </div>
+              ) : (
+                <p className="sg-date-wait">{entry.year ? 'Choose the month first.' : 'Choose the year first.'}</p>
+              )}
             </div>
           </>
         )}
         {entry.step === 'qty' && (
           <>
             <div className="sg-step">
-              <span>{entry.day ? showDate(entry.year + '-' + entry.month + '-' + entry.day) : 'No expiry'}</span>
+              <span>{entry.day ? showDate(entry.year + '-' + String(entry.month).padStart(2, '0') + '-' + String(entry.day).padStart(2, '0')) : 'No expiry'}</span>
               <button className="sg-btn sg-btn-navy" type="button" onClick={() => onChange({ ...entry, year: null, month: null, day: null, step: 'year', error: '' })}>Change date</button>
             </div>
             <div className="sg-qtyrow">
