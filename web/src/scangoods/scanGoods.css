@@ -324,6 +324,7 @@
   cursor: pointer;
 }
 .sg-line:hover { background: #faf7f2; }
+.sg-line.sg-land { background: #fff4cc; }
 .sg-sheet.damage .sg-line { border-top-color: #fecdd3; }
 .sg-line b {
   display: flex;

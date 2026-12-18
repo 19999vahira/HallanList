@@ -115,6 +115,7 @@ export default function ScanGoodsApp() {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [shortOpen, setShortOpen] = useState(false);
   const [clock, setClock] = useState('');
+  const [landOn, setLandOn] = useState(null);
 
   signOutRef.current = (message) => {
     sessionStorage.removeItem(TOKEN_KEY);
@@ -336,6 +337,7 @@ export default function ScanGoodsApp() {
         barcode: existing.barcode,
         pack_size: existing.pack_size,
         current_stock: existing.current_stock,
+        catno: existing.catno,
       },
       kind: existing ? (isDamage(existing) ? 'DAMAGE' : 'GOOD') : kind,
       itemId: existing ? existing.item_id : null,
@@ -399,6 +401,20 @@ export default function ScanGoodsApp() {
 
   lookupRef.current = lookupCode;
 
+  useEffect(() => {
+    if (!landOn) return undefined;
+    const row = document.querySelector('.sg-line[data-item-id="' + CSS.escape(String(landOn)) + '"]');
+    const sheet = row && row.closest('.sg-sheet');
+    if (!row || !sheet) return undefined;
+    const head = sheet.querySelector('.sg-line-head');
+    const headHeight = head ? head.getBoundingClientRect().height : 0;
+    const delta = row.getBoundingClientRect().top - sheet.getBoundingClientRect().top - headHeight;
+    sheet.scrollTop += delta;
+    row.classList.add('sg-land');
+    const timer = setTimeout(() => row.classList.remove('sg-land'), 1600);
+    return () => clearTimeout(timer);
+  }, [landOn, items]);
+
   async function saveEntry(force) {
     if (!entry) return;
     const kind = entry.kind;
@@ -425,10 +441,11 @@ export default function ScanGoodsApp() {
     }
     setBusy(true);
     try {
+      let savedId = entry.itemId ? Number(entry.itemId) : null;
       if (entry.itemId) {
         await call('items/' + entry.itemId, { method: 'PUT', body: { expiry_date: expiry, quantity } });
       } else {
-        await call('sessions/' + session.session_id + '/items', {
+        const created = await call('sessions/' + session.session_id + '/items', {
           method: 'POST',
           body: {
             stockid: entry.product.stockid,
@@ -440,10 +457,12 @@ export default function ScanGoodsApp() {
             line_kind: kind,
           },
         });
+        savedId = created && created.item_id ? Number(created.item_id) : null;
       }
       await reloadSession();
       setEntry(null);
       setDup(null);
+      if (savedId) setLandOn(savedId);
     } catch (err) {
       if (!err.auth) setEntry((current) => current && { ...current, error: err.message });
     } finally {
@@ -616,7 +635,7 @@ export default function ScanGoodsApp() {
             <div className="sg-line-head"><span>Name</span><span>Barcode</span><span>Expiry</span><span>Qty</span></div>
             {!damageMode && goods.length === 0 && <div className="sg-empty">No items yet. Scan a barcode to start.</div>}
             {!damageMode && goods.map((item) => (
-              <button className="sg-line" type="button" key={item.item_id} onClick={() => openEntry(null, 'GOOD', item)}>
+              <button className="sg-line" type="button" key={item.item_id} data-item-id={item.item_id} onClick={() => openEntry(null, 'GOOD', item)}>
                 <b>{expiresSoon(item.expiry_date) ? <i className="sg-dot" /> : <i className="sg-dot off" />}<span>{item.item_name}</span></b>
                 <span className="barcode">{item.barcode || '—'}</span>
                 <span className="expiry">{showDate(item.expiry_date)}</span>
@@ -625,7 +644,7 @@ export default function ScanGoodsApp() {
             ))}
             {damageMode && damages.length === 0 && <div className="sg-empty">Scan a damaged barcode, or search the name. It opens as soon as the code is read.</div>}
             {damageMode && damages.map((item) => (
-              <button className="sg-line" type="button" key={item.item_id} onClick={() => openEntry(null, 'DAMAGE', item)}>
+              <button className="sg-line" type="button" key={item.item_id} data-item-id={item.item_id} onClick={() => openEntry(null, 'DAMAGE', item)}>
                 <b>{expiresSoon(item.expiry_date) ? <i className="sg-dot" /> : <i className="sg-dot off" />}<span>{item.item_name}</span></b>
                 <span className="barcode">{item.barcode || '—'}</span>
                 <span className="expiry">{showDate(item.expiry_date)}</span>
@@ -802,7 +821,7 @@ function EntrySheet({ entry, busy, onChange, onSave, onRemove, onClose }) {
           {entry.product.barcode || 'No barcode'}
           {damage ? ' · Damaged quantity' : ' · Goods in'}
         </p>
-        <p className="sg-stock">Current stock: {entry.product.current_stock === null || entry.product.current_stock === undefined || entry.product.current_stock === '' ? '—' : entry.product.current_stock}</p>
+        <p className="sg-stock">Current stock: {entry.product.current_stock === null || entry.product.current_stock === undefined || entry.product.current_stock === '' ? '—' : entry.product.current_stock} · Cat no: {entry.product.catno === null || entry.product.catno === undefined || entry.product.catno === '' ? '—' : entry.product.catno}</p>
         {entry.error && <div className="sg-error">{entry.error}</div>}
         {entry.step !== 'qty' && (
           <>
