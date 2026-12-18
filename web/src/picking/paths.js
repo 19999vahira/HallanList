@@ -17,6 +17,8 @@ const EXACT = {
   'view-history-index': '/picking/lists/retail/history',
   'view-history-detail': '/picking/lists/retail/history/detail',
   'view-warehouse-hub': '/picking/warehouse',
+  'view-warehouse-closed-lists': '/picking/warehouse/closed',
+  'view-warehouse-closed-detail': '/picking/warehouse/closed/list',
   'view-warehouse': '/picking/lists/warehouse',
   'view-category': '/picking/lists/warehouse/category',
   'view-final': '/picking/final',

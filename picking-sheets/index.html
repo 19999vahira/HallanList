@@ -21261,6 +21261,12 @@ function goodsInSessionPerson(s){
   s = s || goodsInCurrentSession || {};
   return (s.scanned_by || '—') + (s.scan_username ? ' (' + s.scan_username + ')' : '');
 }
+function goodsInLineScanner(it){
+  const session = goodsInCurrentSession || {};
+  const name = it.scanned_by || session.scanned_by || '—';
+  const user = it.scan_username || (it.scanned_by ? '' : (session.scan_username || ''));
+  return { name, user: user && user !== name ? user : '', when: goodsInWhen(it.scanned_at) };
+}
 function goodsInWhen(value){
   if(!value) return '';
   const d = value instanceof Date ? value : new Date(value);
@@ -21295,6 +21301,17 @@ function renderGoodsInSessionItems(){
     const soon = goodsInExpiryWithinSixMonths(it.expiry_date);
     const when = goodsInWhen(it.scanned_at);
     const who = goodsInSessionPerson();
+    const scanner = goodsInLineScanner(it);
+    const whoLine = goodsInFromWarehouse
+      ? `<div style="font-size:14px;font-weight:700;color:var(--text);margin-top:4px;">${escapeHtml(who)}${when ? ' · ' + escapeHtml(when) : ''}</div>`
+      : '';
+    const scannedCol = goodsInFromWarehouse ? '' : `
+      <div class="preq" style="min-width:180px;text-align:left;white-space:normal;">
+        <div style="font-size:11px;color:var(--text-dim);">Scanned by</div>
+        <div style="font-size:14px;font-weight:700;color:var(--text);">${escapeHtml(scanner.name)}</div>
+        ${scanner.user ? '<div style="font-size:12px;color:var(--text-dim);">User ' + escapeHtml(scanner.user) + '</div>' : ''}
+        ${scanner.when ? '<div style="font-size:12px;">' + escapeHtml(scanner.when) + '</div>' : ''}
+      </div>`;
     return `
     <div class="pickrow" style="cursor:pointer;" onclick="editGoodsInItem(${it.item_id})">
       <span class="gi-exp-dot" title="${soon ? 'Expires within 6 months' : ''}" style="${soon ? '' : 'visibility:hidden'}"></span>
@@ -21305,8 +21322,9 @@ function renderGoodsInSessionItems(){
         ${goodsInDatesDisabled ? '' : `<div style="font-size:13px;font-weight:700;color:${it.expiry_date ? 'var(--text)' : 'var(--text-dim)'};margin-top:2px;">
           Exp: ${it.expiry_date ? ukDateOnlyString(it.expiry_date) : 'Not set'}
         </div>`}
-        <div style="font-size:14px;font-weight:700;color:var(--text);margin-top:4px;">${escapeHtml(who)}${when ? ' · ' + escapeHtml(when) : ''}</div>
+        ${whoLine}
       </div>
+      ${scannedCol}
       <div class="preq" style="white-space:normal;">${damage ? 'Damaged qty' : 'Quantity (singles)'} ${it.quantity}</div>
     </div>`;
   };

@@ -41,6 +41,8 @@ import PickingUnpickedPage from './screens/unpicked.jsx';
 import PickingHistoryIndexPage from './screens/history-index.jsx';
 import PickingHistoryDetailPage from './screens/history-detail.jsx';
 import PickingWarehouseHubPage from './screens/warehouse-hub.jsx';
+import PickingWarehouseClosedListsPage from './screens/warehouse-closed-lists.jsx';
+import PickingWarehouseClosedDetailPage from './screens/warehouse-closed-detail.jsx';
 import PickingWarehouseGoodsInPage from './screens/warehouse-goods-in.jsx';
 import PickingWarehouseGoodsInExistingPage from './screens/warehouse-goods-in-existing.jsx';
 import PickingWarehouseGoodsInFinishedPage from './screens/warehouse-goods-in-finished.jsx';
@@ -162,6 +164,8 @@ export const pickingRoutes = [
   { path: '/picking/lists/retail/history', viewId: 'view-history-index', Page: PickingHistoryIndexPage },
   { path: '/picking/lists/retail/history/detail', viewId: 'view-history-detail', Page: PickingHistoryDetailPage },
   { path: '/picking/warehouse', viewId: 'view-warehouse-hub', Page: PickingWarehouseHubPage },
+  { path: '/picking/warehouse/closed', viewId: 'view-warehouse-closed-lists', Page: PickingWarehouseClosedListsPage },
+  { path: '/picking/warehouse/closed/list', viewId: 'view-warehouse-closed-detail', Page: PickingWarehouseClosedDetailPage },
   { path: '/picking/warehouse/goods-in', viewId: 'view-warehouse-goods-in', Page: PickingWarehouseGoodsInPage },
   { path: '/picking/warehouse/goods-in/existing', viewId: 'view-warehouse-goods-in-existing', Page: PickingWarehouseGoodsInExistingPage },
   { path: '/picking/warehouse/goods-in/finished', viewId: 'view-warehouse-goods-in-finished', Page: PickingWarehouseGoodsInFinishedPage },
