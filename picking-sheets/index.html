@@ -2390,7 +2390,7 @@ if ('serviceWorker' in navigator) {
     <div class="hero">
       <div class="eyebrow">Notify</div>
       <h2>WhatsApp Broadcast</h2>
-      <p>Write a message as text, a document, or an image, or use Only image to send a picture with that message, then send it to one or more of your saved contact lists.</p>
+      <p>Write a message as text, a document, or an image, or use Only image or Only video to send a picture or clip with that message, then send it to one or more of your saved contact lists.</p>
       <button class="btn-ghost" id="waConnectBtn" style="margin-top:10px;" onclick="launchWhatsAppSignup()">🔗 Connect a WhatsApp Number</button>
       <div id="waConnectStatus" style="display:none;margin-top:10px;font-size:12px;color:var(--text-dim);white-space:pre-wrap;font-family:monospace;background:rgba(0,0,0,.15);border-radius:6px;padding:10px;"></div>
     </div>
@@ -2415,6 +2415,7 @@ if ('serviceWorker' in navigator) {
           <button type="button" class="wa-type-btn" data-type="document" onclick="setWaMessageType('document')">📄 Document</button>
           <button type="button" class="wa-type-btn" data-type="image" onclick="setWaMessageType('image')">🖼️ Image</button>
           <button type="button" class="wa-type-btn" data-type="only_image" onclick="setWaMessageType('only_image')">Only image</button>
+          <button type="button" class="wa-type-btn" data-type="only_video" onclick="setWaMessageType('only_video')">Only video</button>
         </div>
 
         <div id="waMessageBlock">
@@ -2433,6 +2434,18 @@ if ('serviceWorker' in navigator) {
           </div>
           <img id="waOnlyImagePreview" alt="" style="display:none;margin-top:10px;max-width:220px;max-height:220px;border-radius:8px;border:1px solid var(--line);">
           <p class="wa-hint">Up to 4 lines. Each line fills {{1}} through {{4}} in the only_image1 template. Hi, Thank you for choosing us!!, and Hallan Cash &amp; Carry are already in the template. The picture is sent as you attached it. JPG or PNG, up to 5MB. Each send is billed by Meta per recipient.</p>
+        </div>
+
+        <div id="waOnlyVideoRow" style="display:none;">
+          <label class="wa-label" style="margin-top:16px;display:block;">Video</label>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap;">
+            <input type="file" id="waOnlyVideoInput" accept="video/mp4,video/3gpp,.mp4,.3gp" style="display:none;" onchange="onWaOnlyVideoSelected(event)">
+            <button class="btn-ghost" type="button" onclick="document.getElementById('waOnlyVideoInput').click()">Attach video</button>
+            <span id="waOnlyVideoName" style="font-size:13px;color:var(--text-dim);"></span>
+            <button class="btn-danger-ghost" id="waOnlyVideoRemove" type="button" style="display:none;padding:7px 12px;font-size:12px;" onclick="removeWaOnlyVideo()">Remove</button>
+          </div>
+          <video id="waOnlyVideoPreview" controls style="display:none;margin-top:10px;max-width:220px;max-height:220px;border-radius:8px;border:1px solid var(--line);"></video>
+          <p class="wa-hint">Up to 6 lines. Each line fills {{1}} through {{6}} in the only_video template. Thank you for choosing us!! and Hallan Cash &amp; Carry are already in the template. MP4 or 3GP, up to 16MB. Each send is billed by Meta per recipient.</p>
         </div>
 
         <div id="waDocumentRow" style="display:none;">
@@ -15855,8 +15868,9 @@ async function launchWhatsAppSignup(){
 
 /* ============ WHATSAPP BROADCAST ============ */
 let waAttachment = null; // { mimeType, filename, data (base64) } — Document type only
-let waMessageType = 'text'; // 'text' | 'document' | 'image' | 'only_image'
+let waMessageType = 'text'; // 'text' | 'document' | 'image' | 'only_image' | 'only_video'
 let waOnlyImage = null; // { mimeType, filename, data (base64), preview (data url) } — Only image type
+let waOnlyVideo = null; // { mimeType, filename, data (base64), preview (object url) } — Only video type
 let waLists = [];           // [{ list_id, name, contact_count }]
 let waActiveListId = null;  // list currently shown in the "Contact Lists" panel (for add/remove)
 let waSelectedSendListIds = new Set(); // which lists this broadcast will go out to
@@ -16106,6 +16120,7 @@ function setWaMessageType(type){
   document.getElementById('waDocumentRow').style.display = type === 'document' ? '' : 'none';
   document.getElementById('waImageRow').style.display = type === 'image' ? '' : 'none';
   document.getElementById('waOnlyImageRow').style.display = type === 'only_image' ? '' : 'none';
+  document.getElementById('waOnlyVideoRow').style.display = type === 'only_video' ? '' : 'none';
   // Only the Document attachment resets when switching type — the flyer
   // picker for Image keeps its own state (default/override) independently
   // of the message-type toggle, since its images are meant to persist.
@@ -16509,6 +16524,61 @@ function renderWaOnlyImage(){
   if(preview){ preview.src = waOnlyImage.preview; preview.style.display = 'block'; }
   if(rm) rm.style.display = 'inline-block';
 }
+function waOnlyVideoMime(file){
+  const type = String(file && file.type || '').toLowerCase();
+  const name = String(file && file.name || '').toLowerCase();
+  if(type === 'video/mp4' || type === 'video/3gpp') return type;
+  if(name.endsWith('.mp4')) return 'video/mp4';
+  if(name.endsWith('.3gp') || name.endsWith('.3gpp')) return 'video/3gpp';
+  return '';
+}
+function onWaOnlyVideoSelected(event){
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if(!file) return;
+  const mimeType = waOnlyVideoMime(file);
+  if(!mimeType){
+    toast('Choose an MP4 or 3GP video');
+    return;
+  }
+  if(file.size > 16 * 1024 * 1024){
+    toast('File is too large — WhatsApp allows up to 16MB for a video');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = reader.result;
+    if(waOnlyVideo && waOnlyVideo.preview) URL.revokeObjectURL(waOnlyVideo.preview);
+    waOnlyVideo = {
+      mimeType,
+      filename: file.name,
+      data: dataUrl.substring(dataUrl.indexOf(',') + 1),
+      preview: URL.createObjectURL(file)
+    };
+    renderWaOnlyVideo();
+  };
+  reader.readAsDataURL(file);
+}
+function removeWaOnlyVideo(){
+  if(waOnlyVideo && waOnlyVideo.preview) URL.revokeObjectURL(waOnlyVideo.preview);
+  waOnlyVideo = null;
+  renderWaOnlyVideo();
+}
+function renderWaOnlyVideo(){
+  const nameEl = document.getElementById('waOnlyVideoName');
+  const preview = document.getElementById('waOnlyVideoPreview');
+  const rm = document.getElementById('waOnlyVideoRemove');
+  if(!nameEl) return;
+  if(!waOnlyVideo){
+    nameEl.textContent = '';
+    if(preview){ preview.style.display = 'none'; preview.removeAttribute('src'); }
+    if(rm) rm.style.display = 'none';
+    return;
+  }
+  nameEl.textContent = waOnlyVideo.filename;
+  if(preview){ preview.src = waOnlyVideo.preview; preview.style.display = 'block'; }
+  if(rm) rm.style.display = 'inline-block';
+}
 function removeWaAttachment(){
   waAttachment = null;
   const docInput = document.getElementById('waFileInputDocument');
@@ -16529,6 +16599,11 @@ async function sendWhatsappBroadcast(){
     const onlyImageLines = message.split(/\r\n|\r|\n/).map(line => line.trim()).filter(Boolean);
     if(onlyImageLines.length > 4){ toast('Only image allows up to 4 lines'); return; }
   }
+  if(waMessageType === 'only_video'){
+    if(!waOnlyVideo){ toast('Attach a video'); return; }
+    const onlyVideoLines = message.split(/\r\n|\r|\n/).map(line => line.trim()).filter(Boolean);
+    if(onlyVideoLines.length > 6){ toast('Only video allows up to 6 lines'); return; }
+  }
   if(waMessageType === 'document' && !waAttachment){ toast('Attach a document, or switch to the Text message type'); return; }
   let imageAttachment = null;
   if(waMessageType === 'image'){
@@ -16544,7 +16619,7 @@ async function sendWhatsappBroadcast(){
   }
   const countLabel = document.getElementById('waContactCount').textContent;
   const flyerMeta = waMessageType === 'image' ? WA_FLYERS.find(f => f.key === waSelectedFlyer) : null;
-  const typeLabel = waMessageType === 'only_image' ? 'only image' : (flyerMeta ? flyerMeta.label : waMessageType);
+  const typeLabel = waMessageType === 'only_image' ? 'only image' : (waMessageType === 'only_video' ? 'only video' : (flyerMeta ? flyerMeta.label : waMessageType));
   const channelLabel = waActiveChannel === 'coex' ? 'coexistence' : 'API';
   if(!confirm('Send this ' + typeLabel + ' message from your ' + channelLabel + ' number — ' + countLabel + '?')) return;
   const btn = document.getElementById('waSendBtn');
@@ -16556,11 +16631,14 @@ async function sendWhatsappBroadcast(){
     const onlyImageAttachment = waMessageType === 'only_image' && waOnlyImage
       ? { mimeType: waOnlyImage.mimeType, filename: waOnlyImage.filename, data: waOnlyImage.data }
       : null;
+    const onlyVideoAttachment = waMessageType === 'only_video' && waOnlyVideo
+      ? { mimeType: waOnlyVideo.mimeType, filename: waOnlyVideo.filename, data: waOnlyVideo.data }
+      : null;
     const data = await apiPost('whatsapp/send', {
       message,
       messageType: waMessageType,
       flyer: waMessageType === 'image' ? waSelectedFlyer : undefined,
-      attachment: waMessageType === 'text' ? null : (waMessageType === 'image' ? imageAttachment : (waMessageType === 'only_image' ? onlyImageAttachment : waAttachment)),
+      attachment: waMessageType === 'text' ? null : (waMessageType === 'image' ? imageAttachment : (waMessageType === 'only_image' ? onlyImageAttachment : (waMessageType === 'only_video' ? onlyVideoAttachment : waAttachment))),
       list_ids: listIds,
       channel: waActiveChannel
     });
