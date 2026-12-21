@@ -33,6 +33,8 @@ import PickingManageUsersPage from './screens/manage-users.jsx';
 import PickingManageIpsPage from './screens/manage-ips.jsx';
 import PickingWholesalePage from './screens/wholesale.jsx';
 import PickingRetailHomePage from './screens/retail-home.jsx';
+import PickingRetailBlockIndexPage from './screens/retail-block-index.jsx';
+import PickingRetailBlockDetailPage from './screens/retail-block-detail.jsx';
 import PickingMakingIndexPage from './screens/making-index.jsx';
 import PickingMakingDetailPage from './screens/making-detail.jsx';
 import PickingPickingIndexPage from './screens/picking-index.jsx';
@@ -156,6 +158,8 @@ export const pickingRoutes = [
   { path: '/picking/admin/ips', viewId: 'view-manage-ips', Page: PickingManageIpsPage },
   { path: '/picking/wholesale', viewId: 'view-wholesale', Page: PickingWholesalePage },
   { path: '/picking/lists/retail', viewId: 'view-retail-home', Page: PickingRetailHomePage },
+  { path: '/picking/lists/retail/block', viewId: 'view-retail-block-index', Page: PickingRetailBlockIndexPage },
+  { path: '/picking/lists/retail/block/detail', viewId: 'view-retail-block-detail', Page: PickingRetailBlockDetailPage },
   { path: '/picking/lists/retail/making', viewId: 'view-making-index', Page: PickingMakingIndexPage },
   { path: '/picking/lists/retail/making/detail', viewId: 'view-making-detail', Page: PickingMakingDetailPage },
   { path: '/picking/lists/retail/picking', viewId: 'view-picking-index', Page: PickingPickingIndexPage },

@@ -9,6 +9,8 @@ const EXACT = {
   'view-manage-ips': '/picking/admin/ips',
   'view-wholesale': '/picking/wholesale',
   'view-retail-home': '/picking/lists/retail',
+  'view-retail-block-index': '/picking/lists/retail/block',
+  'view-retail-block-detail': '/picking/lists/retail/block/detail',
   'view-making-index': '/picking/lists/retail/making',
   'view-making-detail': '/picking/lists/retail/making/detail',
   'view-picking-index': '/picking/lists/retail/picking',

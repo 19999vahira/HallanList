@@ -2703,6 +2703,10 @@ if ('serviceWorker' in navigator) {
       <h2>Retail List</h2>
       <p>Build a list by scanning stock, then pick it off the shelf.</p>
     </div>
+    <div class="actionbar">
+      <span></span>
+      <button class="btn-amber" onclick="openRetailBlock()">Block Item</button>
+    </div>
     <div class="tilegrid">
       <div class="tile" onclick="openRetailMaking()">
         <div class="num">01 &middot; BUILD</div>
@@ -2724,6 +2728,100 @@ if ('serviceWorker' in navigator) {
         <h3>History</h3>
         <p>Completed picking sheets — who made them, who picked them, and what was picked.</p>
       </div>
+    </div>
+  </div>
+
+  <!-- RETAIL BLOCK ITEM INDEX -->
+  <div id="view-retail-block-index" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="showView('view-retail-home')">Retail List</button><span class="sep">/</span>
+      <span class="current">Block Item</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Stock Take</div>
+      <h2>Block Item</h2>
+      <p>Import a stock-take file, then block a range so those items cannot be added to a retail or warehouse list.</p>
+    </div>
+    <div class="actionbar">
+      <span></span>
+      <button class="btn-amber" onclick="startRetailBlockImport()">Add new items</button>
+    </div>
+    <div class="catgrid" id="retailBlockSetsGrid"></div>
+  </div>
+
+  <!-- RETAIL BLOCK ITEM DETAIL -->
+  <div id="view-retail-block-detail" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <button onclick="showView('view-retail-home')">Retail List</button><span class="sep">/</span>
+      <button onclick="openRetailBlock()">Block Item</button><span class="sep">/</span>
+      <span class="current" id="retailBlockCrumb">Add new items</span>
+    </div>
+    <div class="hero">
+      <h2 id="retailBlockTitle">Add new items</h2>
+      <p id="retailBlockLead">Import a CSV or Excel file. The first row is the header. Name starts in column 2 and barcode starts in column 3.</p>
+    </div>
+    <div id="retailBlockImportPanel">
+      <div class="actionbar">
+        <span></span>
+        <button class="btn-amber" onclick="document.getElementById('retailBlockFileInput').click()">Import file</button>
+      </div>
+      <input type="file" id="retailBlockFileInput" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;" onchange="onRetailBlockFileSelected(event)">
+      <div id="retailBlockMapPanel" style="display:none;">
+        <div class="actionbar" style="justify-content:flex-start;gap:16px;">
+          <label>Name <input type="number" id="retailBlockNameCol" min="1" value="2" style="width:70px;margin-left:6px;" onchange="remapRetailBlockColumns()"></label>
+          <label>Barcode <input type="number" id="retailBlockBarcodeCol" min="1" value="3" style="width:70px;margin-left:6px;" onchange="remapRetailBlockColumns()"></label>
+        </div>
+        <div id="retailBlockRangePanel">
+          <p style="margin:0 0 10px;">Choose what to block from this file.</p>
+          <label style="display:flex;align-items:center;gap:8px;margin:8px 0;">
+            <input type="radio" name="retailBlockMode" value="first" checked>
+            Block first <input type="number" id="retailBlockFirstN" min="1" value="1" style="width:70px;"> items
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;margin:8px 0;">
+            <input type="radio" name="retailBlockMode" value="range">
+            Block from <input type="number" id="retailBlockFrom" min="1" value="1" style="width:70px;"> to <input type="number" id="retailBlockTo" min="1" value="1" style="width:70px;">
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;margin:8px 0;">
+            <input type="radio" name="retailBlockMode" value="all">
+            Block all items
+          </label>
+          <div style="margin-top:14px;">
+            <button class="btn-amber" onclick="confirmRetailBlockRange()">Block selected items</button>
+          </div>
+        </div>
+        <div id="retailBlockPreview" class="itemblocks" style="margin-top:18px;"></div>
+      </div>
+    </div>
+    <div id="retailBlockSavedPanel" style="display:none;">
+      <div class="actionbar">
+        <span class="mono" id="retailBlockSavedCount" style="color:var(--text-dim);font-size:12px;"></span>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn-ghost" onclick="releaseRetailBlockItems()">Release items</button>
+          <button class="btn-ghost" onclick="releaseRetailBlockSet()">Release this set</button>
+          <button class="btn-amber" onclick="startRetailBlockNewRange()">Select new block range</button>
+        </div>
+      </div>
+      <div id="retailBlockNewRangePanel" style="display:none;margin-bottom:16px;">
+        <p style="margin:0 0 10px;">Choose a new block range for this list. Items that leave the range are released, unless another list still blocks them.</p>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;">
+          <input type="radio" name="retailBlockSavedMode" value="first" checked>
+          Block first <input type="number" id="retailBlockSavedFirstN" min="1" value="1" style="width:70px;"> items
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;">
+          <input type="radio" name="retailBlockSavedMode" value="range">
+          Block from <input type="number" id="retailBlockSavedFrom" min="1" value="1" style="width:70px;"> to <input type="number" id="retailBlockSavedTo" min="1" value="1" style="width:70px;">
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;">
+          <input type="radio" name="retailBlockSavedMode" value="all">
+          Block all items
+        </label>
+        <div style="margin-top:14px;">
+          <button class="btn-amber" onclick="confirmRetailBlockSavedRange()">Block selected items</button>
+        </div>
+      </div>
+      <div id="retailBlockSavedList" class="itemblocks"></div>
     </div>
   </div>
 
@@ -5975,6 +6073,18 @@ if ('serviceWorker' in navigator) {
      PDF button lived here — deleted along with that button. Email still
      uses buildWholesalePDFDoc() directly with every column, so that
      function stays.) -->
+
+<div class="modal-backdrop" id="modalRetailBlockConfirm">
+  <div class="modal" style="width:480px;max-height:80vh;overflow:auto;">
+    <h3>You are blocking this selected block</h3>
+    <p class="modal-sub" id="retailBlockConfirmUntil"></p>
+    <div id="retailBlockConfirmNames" style="margin:12px 0;font-size:14px;"></div>
+    <div class="modal-close-row">
+      <button class="btn-ghost" onclick="closeModal('modalRetailBlockConfirm')">Cancel</button>
+      <button class="btn-amber" onclick="applyRetailBlockConfirm()">Confirm</button>
+    </div>
+  </div>
+</div>
 
 <!-- WHOLESALE EXCEL: choose Combined / Whole / Veg before download -->
 <div class="modal-backdrop" id="modalWholesaleExcel">
@@ -26703,7 +26813,22 @@ function removeItemBlock(item, block){
 }
 
 /* ============ ADD ITEM (optimistic — block appears instantly) ============ */
-function addItemOptimistic(name, stockGuess){
+async function retailStockTakeBlockError(name, barcode){
+  try{
+    const q = 'retail/block-check?name=' + encodeURIComponent(name || '') + '&barcode=' + encodeURIComponent(barcode || '');
+    const data = await apiGet(q);
+    if(data && data.blocked) return data.error || 'This item is currently blocked due to stock take.';
+  }catch(e){
+    console.error(e);
+  }
+  return '';
+}
+function retailStockTakeToast(err, fallback){
+  const msg = (err && err.body && err.body.error) || (err && err.message) || '';
+  if(/blocked due to stock take/i.test(msg)) toast('This item is currently blocked due to stock take.');
+  else toast(fallback);
+}
+async function addItemOptimistic(name, stockGuess){
   const existing = currentItems.find(it => (it.item_name || '').toLowerCase().trim() === name.toLowerCase().trim());
   if(existing){
     const block = document.querySelector('#itemlist .itemblock[data-row-id="' + CSS.escape(String(existing.item_row_id)) + '"]');
@@ -26716,6 +26841,8 @@ function addItemOptimistic(name, stockGuess){
     toast(name + ' already in this list — quantity increased');
     return;
   }
+  const blockedMsg = await retailStockTakeBlockError(name, '');
+  if(blockedMsg){ toast(blockedMsg); return; }
   const tempItem = {
     item_row_id: 'tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2),
     item_name: name, qty_required: 1,
@@ -26750,7 +26877,7 @@ function addItemOptimistic(name, stockGuess){
       }
     })
     .catch(e=>{
-      toast('Could not add ' + name);
+      retailStockTakeToast(e, 'Could not add ' + name);
       console.error(e);
       block.remove();
       currentItems = currentItems.filter(i => i !== tempItem);
@@ -26802,6 +26929,263 @@ function addItemFromSearch(name, stock){
 function openRetailMaking(){ showView('view-making-index'); loadMakingLists(); }
 function openRetailPicking(){ showView('view-picking-index'); loadPickingLists(); }
 function openHistory(){ showView('view-history-index'); loadHistory(); }
+
+/* ============ RETAIL: BLOCK ITEM (stock take) ============ */
+let retailBlockSheetRows = [];
+let retailBlockMappedItems = [];
+let retailBlockFileName = '';
+let retailBlockSaved = null;
+let retailBlockPending = null;
+
+function openRetailBlock(){
+  showView('view-retail-block-index');
+  loadRetailBlockSets();
+}
+async function loadRetailBlockSets(){
+  const grid = document.getElementById('retailBlockSetsGrid');
+  grid.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const data = await apiGet('retail/block-sets/');
+    const lists = data.items || [];
+    if(lists.length === 0){
+      grid.innerHTML = '<div class="empty-hint">No lists yet</div>';
+      return;
+    }
+    grid.innerHTML = '';
+    lists.forEach(list => {
+      const card = document.createElement('div');
+      card.className = 'bincard';
+      card.onclick = () => openRetailBlockSet(list.set_id);
+      const when = list.created_at ? ukDateTimeString(new Date(list.created_at)) : '';
+      const blocked = Number(list.blocked_count) || 0;
+      const total = Number(list.item_count) || 0;
+      card.innerHTML = '<h4>' + escapeHtml(list.file_name || 'Block list') + '</h4>'
+        + '<div class="count">' + blocked + ' blocked of ' + total + (when ? ' · ' + escapeHtml(when) : '') + '</div>';
+      grid.appendChild(card);
+    });
+  }catch(e){
+    grid.innerHTML = '<div class="loading" style="color:var(--danger)">Could not load block lists.</div>' + errDetailHtml(e);
+    console.error(e);
+  }
+}
+function startRetailBlockImport(){
+  retailBlockSheetRows = [];
+  retailBlockMappedItems = [];
+  retailBlockFileName = '';
+  retailBlockSaved = null;
+  retailBlockPending = null;
+  document.getElementById('retailBlockCrumb').textContent = 'Add new items';
+  document.getElementById('retailBlockTitle').textContent = 'Add new items';
+  document.getElementById('retailBlockLead').textContent = 'Import a CSV or Excel file. The first row is the header. Name starts in column 2 and barcode starts in column 3.';
+  document.getElementById('retailBlockImportPanel').style.display = '';
+  document.getElementById('retailBlockSavedPanel').style.display = 'none';
+  document.getElementById('retailBlockMapPanel').style.display = 'none';
+  document.getElementById('retailBlockPreview').innerHTML = '';
+  document.getElementById('retailBlockNameCol').value = '2';
+  document.getElementById('retailBlockBarcodeCol').value = '3';
+  document.getElementById('retailBlockFileInput').value = '';
+  showView('view-retail-block-detail');
+}
+async function onRetailBlockFileSelected(event){
+  const file = event.target.files && event.target.files[0];
+  if(!file) return;
+  if(typeof XLSX === 'undefined'){
+    toast('The Excel reader is still loading. Try Import file again in a moment.');
+    return;
+  }
+  try{
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    retailBlockSheetRows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
+    retailBlockFileName = file.name || 'Imported file';
+    document.getElementById('retailBlockMapPanel').style.display = '';
+    remapRetailBlockColumns();
+  }catch(e){
+    toast('Could not read that file. Use a CSV or Excel file with a header row.');
+    console.error(e);
+  }
+}
+function retailBlockColumnValue(row, col){
+  const idx = Number(col) - 1;
+  if(!Array.isArray(row) || idx < 0) return '';
+  return String(row[idx] == null ? '' : row[idx]).trim();
+}
+function remapRetailBlockColumns(){
+  const nameCol = Number(document.getElementById('retailBlockNameCol').value) || 2;
+  const barcodeCol = Number(document.getElementById('retailBlockBarcodeCol').value) || 3;
+  const body = retailBlockSheetRows.slice(1);
+  retailBlockMappedItems = [];
+  body.forEach(row => {
+    const item_name = retailBlockColumnValue(row, nameCol);
+    const barcode = retailBlockColumnValue(row, barcodeCol);
+    if(!item_name && !barcode) return;
+    retailBlockMappedItems.push({ item_name: item_name || barcode, barcode });
+  });
+  const count = retailBlockMappedItems.length;
+  document.getElementById('retailBlockFirstN').value = String(Math.max(1, count));
+  document.getElementById('retailBlockFrom').value = '1';
+  document.getElementById('retailBlockTo').value = String(Math.max(1, count));
+  renderRetailBlockPreview();
+}
+function renderRetailBlockPreview(){
+  const box = document.getElementById('retailBlockPreview');
+  if(!retailBlockMappedItems.length){
+    box.innerHTML = '<div class="empty-hint">No item rows found under the header. Check the name and barcode columns.</div>';
+    return;
+  }
+  box.innerHTML = retailBlockMappedItems.map((item, i) =>
+    '<div class="itemblock" title="' + escapeHtml(item.item_name) + '"><div><strong>' + (i + 1) + '. ' + escapeHtml(item.item_name) + '</strong>'
+    + '<div class="count">' + escapeHtml(item.barcode || 'No barcode') + '</div></div></div>'
+  ).join('');
+}
+function retailBlockChosenRange(modeName, firstId, fromId, toId, count){
+  const modeEl = document.querySelector('input[name="' + modeName + '"]:checked');
+  const mode = modeEl ? modeEl.value : 'first';
+  if(mode === 'all') return { mode, from: 1, to: count };
+  if(mode === 'range'){
+    const from = Number(document.getElementById(fromId).value);
+    const to = Number(document.getElementById(toId).value);
+    return { mode, from, to };
+  }
+  const first = Number(document.getElementById(firstId).value);
+  return { mode: 'first', first, from: 1, to: first };
+}
+function retailBlockRangeItems(items, range){
+  const from = Math.max(1, Number(range.from) || 1);
+  const to = Math.min(items.length, Number(range.to) || 0);
+  if(!Number.isInteger(from) || !Number.isInteger(to) || to < from) return [];
+  return items.slice(from - 1, to);
+}
+function showRetailBlockConfirm(items, pending){
+  if(!items.length){
+    toast('Choose a valid block range.');
+    return;
+  }
+  retailBlockPending = pending;
+  const last = items[items.length - 1];
+  document.getElementById('retailBlockConfirmUntil').textContent = 'You are blocking until ' + (last.item_name || last.barcode || 'the last selected item');
+  document.getElementById('retailBlockConfirmNames').innerHTML = items.map((item, i) =>
+    '<div>' + (i + 1) + '. ' + escapeHtml(item.item_name || item.barcode || '') + '</div>'
+  ).join('');
+  openModal('modalRetailBlockConfirm');
+}
+function confirmRetailBlockRange(){
+  const range = retailBlockChosenRange('retailBlockMode', 'retailBlockFirstN', 'retailBlockFrom', 'retailBlockTo', retailBlockMappedItems.length);
+  const selected = retailBlockRangeItems(retailBlockMappedItems, range);
+  showRetailBlockConfirm(selected, { kind: 'create', range });
+}
+function startRetailBlockNewRange(){
+  const panel = document.getElementById('retailBlockNewRangePanel');
+  panel.style.display = panel.style.display === 'none' ? '' : 'none';
+  const count = (retailBlockSaved && retailBlockSaved.items || []).length;
+  document.getElementById('retailBlockSavedFirstN').value = String(Math.max(1, count));
+  document.getElementById('retailBlockSavedFrom').value = '1';
+  document.getElementById('retailBlockSavedTo').value = String(Math.max(1, count));
+}
+function confirmRetailBlockSavedRange(){
+  const items = ((retailBlockSaved && retailBlockSaved.items) || []).map(item => ({ item_name: item.item_name, barcode: item.barcode }));
+  const range = retailBlockChosenRange('retailBlockSavedMode', 'retailBlockSavedFirstN', 'retailBlockSavedFrom', 'retailBlockSavedTo', items.length);
+  const selected = retailBlockRangeItems(items, range);
+  showRetailBlockConfirm(selected, { kind: 'range', range });
+}
+async function applyRetailBlockConfirm(){
+  const pending = retailBlockPending;
+  if(!pending) return;
+  closeModal('modalRetailBlockConfirm');
+  try{
+    if(pending.kind === 'create'){
+      const saved = await apiPost('retail/block-sets/', {
+        file_name: retailBlockFileName,
+        name_column: Number(document.getElementById('retailBlockNameCol').value) || 2,
+        barcode_column: Number(document.getElementById('retailBlockBarcodeCol').value) || 3,
+        items: retailBlockMappedItems,
+        block: pending.range
+      });
+      toast('Selected items are now blocked');
+      renderRetailBlockSaved(saved);
+      return;
+    }
+    if(pending.kind === 'range' && retailBlockSaved && retailBlockSaved.set){
+      const saved = await apiPost('retail/block-sets/' + retailBlockSaved.set.set_id + '/range', pending.range);
+      toast('New block range saved');
+      document.getElementById('retailBlockNewRangePanel').style.display = 'none';
+      renderRetailBlockSaved(saved);
+    }
+  }catch(e){
+    toast(e.message || 'Could not block those items');
+    console.error(e);
+  }
+}
+async function openRetailBlockSet(id){
+  showView('view-retail-block-detail');
+  document.getElementById('retailBlockImportPanel').style.display = 'none';
+  document.getElementById('retailBlockSavedPanel').style.display = '';
+  document.getElementById('retailBlockSavedList').innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const data = await apiGet('retail/block-sets/' + id + '/');
+    renderRetailBlockSaved(data);
+  }catch(e){
+    document.getElementById('retailBlockSavedList').innerHTML = '<div class="loading" style="color:var(--danger)">Could not open this block list.</div>' + errDetailHtml(e);
+    console.error(e);
+  }
+}
+function renderRetailBlockSaved(data){
+  retailBlockSaved = data;
+  const set = data && data.set || {};
+  const items = data && data.items || [];
+  document.getElementById('retailBlockImportPanel').style.display = 'none';
+  document.getElementById('retailBlockSavedPanel').style.display = '';
+  document.getElementById('retailBlockNewRangePanel').style.display = 'none';
+  document.getElementById('retailBlockCrumb').textContent = set.file_name || 'Block list';
+  document.getElementById('retailBlockTitle').textContent = set.file_name || 'Block list';
+  document.getElementById('retailBlockLead').textContent = 'Items stay in the uploaded file order. Blocked items cannot be added to a retail or warehouse list.';
+  const blocked = items.filter(item => String(item.blocked || '').toUpperCase() === 'Y').length;
+  document.getElementById('retailBlockSavedCount').textContent = blocked + ' blocked of ' + items.length + ' items';
+  showView('view-retail-block-detail');
+  const box = document.getElementById('retailBlockSavedList');
+  if(!items.length){
+    box.innerHTML = '<div class="empty-hint">This list has no items.</div>';
+    return;
+  }
+  box.innerHTML = items.map(item => {
+    const isBlocked = String(item.blocked || '').toUpperCase() === 'Y';
+    return '<div class="itemblock" title="' + escapeHtml(item.item_name || '') + '">'
+      + '<label style="display:flex;gap:10px;align-items:flex-start;width:100%;">'
+      + (isBlocked ? '<input type="checkbox" class="retail-block-release" value="' + escapeHtml(String(item.item_id)) + '" style="margin-top:4px;">' : '<span style="width:16px;"></span>')
+      + '<div><strong>' + escapeHtml(String(item.line_no || '')) + '. ' + escapeHtml(item.item_name || '') + '</strong>'
+      + '<div class="count">' + escapeHtml(item.barcode || 'No barcode') + (isBlocked ? ' · Blocked' : ' · Released') + '</div></div>'
+      + '</label></div>';
+  }).join('');
+}
+async function releaseRetailBlockItems(){
+  if(!retailBlockSaved || !retailBlockSaved.set) return;
+  const ids = [...document.querySelectorAll('.retail-block-release:checked')].map(el => Number(el.value)).filter(Boolean);
+  if(!ids.length){
+    toast('Select the blocked items to release.');
+    return;
+  }
+  try{
+    const saved = await apiPost('retail/block-sets/' + retailBlockSaved.set.set_id + '/release', { item_ids: ids });
+    toast('Selected items released');
+    renderRetailBlockSaved(saved);
+  }catch(e){
+    toast(e.message || 'Could not release those items');
+    console.error(e);
+  }
+}
+async function releaseRetailBlockSet(){
+  if(!retailBlockSaved || !retailBlockSaved.set) return;
+  if(!confirm('Release this set? Every blocked item in this list will be released.')) return;
+  try{
+    const saved = await apiPost('retail/block-sets/' + retailBlockSaved.set.set_id + '/release', { all: true });
+    toast('This set is released');
+    renderRetailBlockSaved(saved);
+  }catch(e){
+    toast(e.message || 'Could not release this set');
+    console.error(e);
+  }
+}
 
 /* Asks for a name each time. The previous answer is not filled in. */
 function promptStaffName(label){
@@ -27262,7 +27646,7 @@ function renderScanResultCard(stock, scannedCode){
   };
   return card;
 }
-function addScannedItemToMakingList(stock, qty){
+async function addScannedItemToMakingList(stock, qty){
   if(!currentMakingList) return;
   const existing = currentMakingItems.find(it => it.stockid === stock.stockid || it.item_name.toLowerCase().trim() === (stock.name||'').toLowerCase().trim());
   if(existing){
@@ -27276,6 +27660,8 @@ function addScannedItemToMakingList(stock, qty){
     toast(stock.name + ' quantity increased');
     return;
   }
+  const blockedMsg = await retailStockTakeBlockError(stock.name, stock.barcode);
+  if(blockedMsg){ toast(blockedMsg); return; }
   const tempItem = {
     item_row_id: 'tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2),
     item_name: stock.name, qty_added: qty, stockid: stock.stockid || null, barcode: stock.barcode || null
@@ -27299,12 +27685,16 @@ function addScannedItemToMakingList(stock, qty){
         if(block) block.dataset.rowId = match.item_row_id;
       }
     }).catch(e=>{
-      toast('Could not save ' + stock.name);
+      retailStockTakeToast(e, 'Could not save ' + stock.name);
       console.error(e);
+      if(/blocked due to stock take/i.test((e && e.message) || '')){
+        currentMakingItems = currentMakingItems.filter(i => i !== tempItem);
+        renderMakingItems();
+      }
     });
   toast(stock.name + ' added');
 }
-function addScannedItemToWarehouseCategory(stock, qty){
+async function addScannedItemToWarehouseCategory(stock, qty){
   if(!currentCategory) return;
   const existing = currentItems.find(it => (it.item_name || '').toLowerCase().trim() === (stock.name || '').toLowerCase().trim());
   if(existing){
@@ -27318,6 +27708,8 @@ function addScannedItemToWarehouseCategory(stock, qty){
     toast(stock.name + ' quantity increased');
     return;
   }
+  const blockedMsg = await retailStockTakeBlockError(stock.name, stock.barcode);
+  if(blockedMsg){ toast(blockedMsg); return; }
   const tempItem = {
     item_row_id: 'tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2),
     item_name: stock.name, qty_required: qty,
@@ -27337,7 +27729,7 @@ function addScannedItemToWarehouseCategory(stock, qty){
   else if(tile) list.insertBefore(block, tile);
   else { list.appendChild(block); list.appendChild(renderAddBlockTile()); }
 
-  apiPost('items/', { category_id: currentCategory.category_id, item_name: stock.name, qty_required: qty })
+  apiPost('items/', { category_id: currentCategory.category_id, item_name: stock.name, qty_required: qty, barcode: stock.barcode || null })
     .then(()=> apiGet('items/'))
     .then(data=>{
       const items = (data.items || []).filter(i => i.category_id === currentCategory.category_id);
@@ -27350,7 +27742,7 @@ function addScannedItemToWarehouseCategory(stock, qty){
       }
     })
     .catch(e=>{
-      toast('Could not add ' + stock.name);
+      retailStockTakeToast(e, 'Could not add ' + stock.name);
       console.error(e);
       block.remove();
       currentItems = currentItems.filter(i => i !== tempItem);
