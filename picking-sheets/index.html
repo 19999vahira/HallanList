@@ -2837,7 +2837,7 @@ if ('serviceWorker' in navigator) {
       <p>Start a new list, or keep building one that's already in progress.</p>
     </div>
     <div class="actionbar">
-      <span></span>
+      <button class="btn-danger-ghost" onclick="clearAllMakingLists()">Clear All</button>
       <button class="btn-amber" onclick="startCreatingList()">+ Start Creating List</button>
     </div>
     <div class="catgrid" id="makingListsGrid"></div>
@@ -2945,7 +2945,10 @@ if ('serviceWorker' in navigator) {
     </div>
     <div class="actionbar">
       <input type="text" id="historySearch" class="historysearch" placeholder="Search by list or staff name…" oninput="renderHistoryList()">
-      <button class="btn-ghost" onclick="loadHistory()">Refresh</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn-danger-ghost" onclick="clearAllHistoryLists()">Clear All</button>
+        <button class="btn-ghost" onclick="loadHistory()">Refresh</button>
+      </div>
     </div>
     <div id="historyListGrid" class="catgrid"></div>
   </div>
@@ -27253,6 +27256,17 @@ function renderMakingListCard(l){
   div.appendChild(btnRow);
   return div;
 }
+async function clearAllMakingLists(){
+  if(!confirm('Are you sure you want to clear')) return;
+  try{
+    await apiPost('retail/lists/clear-making', {});
+    toast('Making List cleared');
+    loadMakingLists();
+  }catch(e){
+    toast('Could not clear Making List');
+    console.error(e);
+  }
+}
 async function removeMakingList(id, name){
   if(!confirm('Close "' + name + '"? It will be removed from Making List (and Picking List if finalised).')) return;
   try{
@@ -28033,6 +28047,17 @@ async function loadUnpickedReport(){
 }
 
 /* ============ HISTORY (ARCHIVE OF CLOSED LISTS) ============ */
+async function clearAllHistoryLists(){
+  if(!confirm('Are you sure you want to clear')) return;
+  try{
+    await apiPost('retail/lists/clear-history', {});
+    toast('History cleared');
+    loadHistory();
+  }catch(e){
+    toast('Could not clear History');
+    console.error(e);
+  }
+}
 async function loadHistory(){
   const grid = document.getElementById('historyListGrid');
   grid.innerHTML = '<div class="loading">Loading history…</div>';
