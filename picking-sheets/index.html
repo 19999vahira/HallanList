@@ -2760,7 +2760,7 @@ if ('serviceWorker' in navigator) {
     </div>
     <div class="hero">
       <h2 id="retailBlockTitle">Add new items</h2>
-      <p id="retailBlockLead">Import a CSV or Excel file. The first row is the header. Name starts in column 2 and barcode starts in column 3.</p>
+      <p id="retailBlockLead">Import a CSV or Excel file. The first row is the header. Name starts in column 2, barcode starts in column 3, and department starts in the next column.</p>
     </div>
     <div id="retailBlockImportPanel">
       <div class="actionbar">
@@ -2771,7 +2771,8 @@ if ('serviceWorker' in navigator) {
       <div id="retailBlockMapPanel" style="display:none;">
         <div class="actionbar" style="justify-content:flex-start;gap:16px;">
           <label>Name <input type="number" id="retailBlockNameCol" min="1" value="2" style="width:70px;margin-left:6px;" onchange="remapRetailBlockColumns()"></label>
-          <label>Barcode <input type="number" id="retailBlockBarcodeCol" min="1" value="3" style="width:70px;margin-left:6px;" onchange="remapRetailBlockColumns()"></label>
+          <label>Barcode <input type="number" id="retailBlockBarcodeCol" min="1" value="3" style="width:70px;margin-left:6px;" onchange="onRetailBlockBarcodeColChange()"></label>
+          <label>Department <input type="number" id="retailBlockDepartmentCol" min="1" value="4" style="width:70px;margin-left:6px;" onchange="remapRetailBlockColumns()"></label>
         </div>
         <div id="retailBlockRangePanel">
           <p style="margin:0 0 10px;">Choose what to block from this file.</p>
@@ -2800,7 +2801,17 @@ if ('serviceWorker' in navigator) {
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <button class="btn-ghost" onclick="releaseRetailBlockItems()">Release items</button>
           <button class="btn-ghost" onclick="releaseRetailBlockSet()">Release this set</button>
+          <button class="btn-ghost" onclick="startRetailBlockReleaseDepartment()">Release by department</button>
           <button class="btn-amber" onclick="startRetailBlockNewRange()">Select new block range</button>
+        </div>
+      </div>
+      <div id="retailBlockDeptReleasePanel" style="display:none;margin-bottom:16px;">
+        <p style="margin:0 0 10px;">Choose a department to release. Every blocked item in this list for that department will be released.</p>
+        <label>Department
+          <select id="retailBlockDeptReleaseSelect" style="margin-left:6px;min-width:220px;"></select>
+        </label>
+        <div style="margin-top:14px;">
+          <button class="btn-amber" onclick="releaseRetailBlockDepartment()">Release department</button>
         </div>
       </div>
       <div id="retailBlockNewRangePanel" style="display:none;margin-bottom:16px;">
@@ -27051,13 +27062,14 @@ function startRetailBlockImport(){
   retailBlockPending = null;
   document.getElementById('retailBlockCrumb').textContent = 'Add new items';
   document.getElementById('retailBlockTitle').textContent = 'Add new items';
-  document.getElementById('retailBlockLead').textContent = 'Import a CSV or Excel file. The first row is the header. Name starts in column 2 and barcode starts in column 3.';
+  document.getElementById('retailBlockLead').textContent = 'Import a CSV or Excel file. The first row is the header. Name starts in column 2, barcode starts in column 3, and department starts in the next column.';
   document.getElementById('retailBlockImportPanel').style.display = '';
   document.getElementById('retailBlockSavedPanel').style.display = 'none';
   document.getElementById('retailBlockMapPanel').style.display = 'none';
   document.getElementById('retailBlockPreview').innerHTML = '';
   document.getElementById('retailBlockNameCol').value = '2';
   document.getElementById('retailBlockBarcodeCol').value = '3';
+  document.getElementById('retailBlockDepartmentCol').value = '4';
   document.getElementById('retailBlockFileInput').value = '';
   showView('view-retail-block-detail');
 }
@@ -27086,16 +27098,40 @@ function retailBlockColumnValue(row, col){
   if(!Array.isArray(row) || idx < 0) return '';
   return String(row[idx] == null ? '' : row[idx]).trim();
 }
+function retailBlockDepartmentLabel(value){
+  const text = String(value || '').trim();
+  return text || 'No department';
+}
+function retailBlockGroupByDepartment(items){
+  const groups = [];
+  const index = new Map();
+  (items || []).forEach((item, i) => {
+    const label = retailBlockDepartmentLabel(item.department);
+    if(!index.has(label)){
+      index.set(label, groups.length);
+      groups.push({ department: label, raw: String(item.department || '').trim(), items: [] });
+    }
+    groups[index.get(label)].items.push({ item, index: i });
+  });
+  return groups;
+}
+function onRetailBlockBarcodeColChange(){
+  const barcodeCol = Number(document.getElementById('retailBlockBarcodeCol').value) || 3;
+  document.getElementById('retailBlockDepartmentCol').value = String(barcodeCol + 1);
+  remapRetailBlockColumns();
+}
 function remapRetailBlockColumns(){
   const nameCol = Number(document.getElementById('retailBlockNameCol').value) || 2;
   const barcodeCol = Number(document.getElementById('retailBlockBarcodeCol').value) || 3;
+  const departmentCol = Number(document.getElementById('retailBlockDepartmentCol').value) || (barcodeCol + 1);
   const body = retailBlockSheetRows.slice(1);
   retailBlockMappedItems = [];
   body.forEach(row => {
     const item_name = retailBlockColumnValue(row, nameCol);
     const barcode = retailBlockColumnValue(row, barcodeCol);
+    const department = retailBlockColumnValue(row, departmentCol);
     if(!item_name && !barcode) return;
-    retailBlockMappedItems.push({ item_name: item_name || barcode, barcode });
+    retailBlockMappedItems.push({ item_name: item_name || barcode, barcode, department });
   });
   const count = retailBlockMappedItems.length;
   document.getElementById('retailBlockFirstN').value = String(Math.max(1, count));
@@ -27106,12 +27142,17 @@ function remapRetailBlockColumns(){
 function renderRetailBlockPreview(){
   const box = document.getElementById('retailBlockPreview');
   if(!retailBlockMappedItems.length){
-    box.innerHTML = '<div class="empty-hint">No item rows found under the header. Check the name and barcode columns.</div>';
+    box.innerHTML = '<div class="empty-hint">No item rows found under the header. Check the name, barcode, and department columns.</div>';
     return;
   }
-  box.innerHTML = retailBlockMappedItems.map((item, i) =>
-    '<div class="itemblock" title="' + escapeHtml(item.item_name) + '"><div><strong>' + (i + 1) + '. ' + escapeHtml(item.item_name) + '</strong>'
-    + '<div class="count">' + escapeHtml(item.barcode || 'No barcode') + '</div></div></div>'
+  box.innerHTML = retailBlockGroupByDepartment(retailBlockMappedItems).map(group =>
+    '<div style="margin:0 0 16px;">'
+    + '<h4 style="margin:0 0 8px;">' + escapeHtml(group.department) + '</h4>'
+    + group.items.map(({ item, index }) =>
+      '<div class="itemblock" title="' + escapeHtml(item.item_name) + '"><div><strong>' + (index + 1) + '. ' + escapeHtml(item.item_name) + '</strong>'
+      + '<div class="count">' + escapeHtml(item.barcode || 'No barcode') + ' · ' + escapeHtml(retailBlockDepartmentLabel(item.department)) + '</div></div></div>'
+    ).join('')
+    + '</div>'
   ).join('');
 }
 function retailBlockChosenRange(modeName, firstId, fromId, toId, count){
@@ -27152,11 +27193,44 @@ function confirmRetailBlockRange(){
 }
 function startRetailBlockNewRange(){
   const panel = document.getElementById('retailBlockNewRangePanel');
+  const deptPanel = document.getElementById('retailBlockDeptReleasePanel');
+  if(deptPanel) deptPanel.style.display = 'none';
   panel.style.display = panel.style.display === 'none' ? '' : 'none';
   const count = (retailBlockSaved && retailBlockSaved.items || []).length;
   document.getElementById('retailBlockSavedFirstN').value = String(Math.max(1, count));
   document.getElementById('retailBlockSavedFrom').value = '1';
   document.getElementById('retailBlockSavedTo').value = String(Math.max(1, count));
+}
+function retailBlockBlockedDepartments(){
+  const items = (retailBlockSaved && retailBlockSaved.items) || [];
+  const seen = new Map();
+  items.forEach(item => {
+    if(String(item.blocked || '').toUpperCase() !== 'Y') return;
+    const raw = String(item.department || '').trim();
+    const label = retailBlockDepartmentLabel(raw);
+    if(!seen.has(label)) seen.set(label, raw);
+  });
+  return [...seen.entries()].map(([label, raw]) => ({ label, raw }));
+}
+function startRetailBlockReleaseDepartment(){
+  if(!retailBlockSaved || !retailBlockSaved.set) return;
+  const departments = retailBlockBlockedDepartments();
+  if(!departments.length){
+    toast('There are no blocked departments to release.');
+    return;
+  }
+  const rangePanel = document.getElementById('retailBlockNewRangePanel');
+  if(rangePanel) rangePanel.style.display = 'none';
+  const panel = document.getElementById('retailBlockDeptReleasePanel');
+  const select = document.getElementById('retailBlockDeptReleaseSelect');
+  select.innerHTML = '';
+  departments.forEach(dept => {
+    const option = document.createElement('option');
+    option.value = dept.raw;
+    option.textContent = dept.label;
+    select.appendChild(option);
+  });
+  panel.style.display = panel.style.display === 'none' ? '' : 'none';
 }
 function confirmRetailBlockSavedRange(){
   const items = ((retailBlockSaved && retailBlockSaved.items) || []).map(item => ({ item_name: item.item_name, barcode: item.barcode }));
@@ -27174,6 +27248,7 @@ async function applyRetailBlockConfirm(){
         file_name: retailBlockFileName,
         name_column: Number(document.getElementById('retailBlockNameCol').value) || 2,
         barcode_column: Number(document.getElementById('retailBlockBarcodeCol').value) || 3,
+        department_column: Number(document.getElementById('retailBlockDepartmentCol').value) || 4,
         items: retailBlockMappedItems,
         block: pending.range
       });
@@ -27212,9 +27287,10 @@ function renderRetailBlockSaved(data){
   document.getElementById('retailBlockImportPanel').style.display = 'none';
   document.getElementById('retailBlockSavedPanel').style.display = '';
   document.getElementById('retailBlockNewRangePanel').style.display = 'none';
+  document.getElementById('retailBlockDeptReleasePanel').style.display = 'none';
   document.getElementById('retailBlockCrumb').textContent = set.file_name || 'Block list';
   document.getElementById('retailBlockTitle').textContent = set.file_name || 'Block list';
-  document.getElementById('retailBlockLead').textContent = 'Items stay in the uploaded file order. Blocked items cannot be added to a retail or warehouse list.';
+  document.getElementById('retailBlockLead').textContent = 'Items are split by department and stay in the uploaded file order inside each department. Blocked items cannot be added to a retail or warehouse list.';
   const blocked = items.filter(item => String(item.blocked || '').toUpperCase() === 'Y').length;
   document.getElementById('retailBlockSavedCount').textContent = blocked + ' blocked of ' + items.length + ' items';
   showView('view-retail-block-detail');
@@ -27223,15 +27299,20 @@ function renderRetailBlockSaved(data){
     box.innerHTML = '<div class="empty-hint">This list has no items.</div>';
     return;
   }
-  box.innerHTML = items.map(item => {
-    const isBlocked = String(item.blocked || '').toUpperCase() === 'Y';
-    return '<div class="itemblock" title="' + escapeHtml(item.item_name || '') + '">'
-      + '<label style="display:flex;gap:10px;align-items:flex-start;width:100%;">'
-      + (isBlocked ? '<input type="checkbox" class="retail-block-release" value="' + escapeHtml(String(item.item_id)) + '" style="margin-top:4px;">' : '<span style="width:16px;"></span>')
-      + '<div><strong>' + escapeHtml(String(item.line_no || '')) + '. ' + escapeHtml(item.item_name || '') + '</strong>'
-      + '<div class="count">' + escapeHtml(item.barcode || 'No barcode') + (isBlocked ? ' · Blocked' : ' · Released') + '</div></div>'
-      + '</label></div>';
-  }).join('');
+  box.innerHTML = retailBlockGroupByDepartment(items).map(group =>
+    '<div style="margin:0 0 16px;">'
+    + '<h4 style="margin:0 0 8px;">' + escapeHtml(group.department) + '</h4>'
+    + group.items.map(({ item }) => {
+      const isBlocked = String(item.blocked || '').toUpperCase() === 'Y';
+      return '<div class="itemblock" title="' + escapeHtml(item.item_name || '') + '">'
+        + '<label style="display:flex;gap:10px;align-items:flex-start;width:100%;">'
+        + (isBlocked ? '<input type="checkbox" class="retail-block-release" value="' + escapeHtml(String(item.item_id)) + '" style="margin-top:4px;">' : '<span style="width:16px;"></span>')
+        + '<div><strong>' + escapeHtml(String(item.line_no || '')) + '. ' + escapeHtml(item.item_name || '') + '</strong>'
+        + '<div class="count">' + escapeHtml(item.barcode || 'No barcode') + ' · ' + escapeHtml(retailBlockDepartmentLabel(item.department)) + (isBlocked ? ' · Blocked' : ' · Released') + '</div></div>'
+        + '</label></div>';
+    }).join('')
+    + '</div>'
+  ).join('');
 }
 async function releaseRetailBlockItems(){
   if(!retailBlockSaved || !retailBlockSaved.set) return;
@@ -27258,6 +27339,21 @@ async function releaseRetailBlockSet(){
     renderRetailBlockSaved(saved);
   }catch(e){
     toast(e.message || 'Could not release this set');
+    console.error(e);
+  }
+}
+async function releaseRetailBlockDepartment(){
+  if(!retailBlockSaved || !retailBlockSaved.set) return;
+  const select = document.getElementById('retailBlockDeptReleaseSelect');
+  const department = select ? String(select.value || '') : '';
+  const label = retailBlockDepartmentLabel(department);
+  if(!confirm('Release by department? Every blocked item in ' + label + ' will be released.')) return;
+  try{
+    const saved = await apiPost('retail/block-sets/' + retailBlockSaved.set.set_id + '/release', { department });
+    toast(label + ' is released');
+    renderRetailBlockSaved(saved);
+  }catch(e){
+    toast(e.message || 'Could not release that department');
     console.error(e);
   }
 }
