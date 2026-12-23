@@ -4501,7 +4501,7 @@ if ('serviceWorker' in navigator) {
     <div class="hero">
       <div class="eyebrow">Receive</div>
       <h2>Finished Scans</h2>
-      <p>Completed scans. Restore one to reopen it for editing.</p>
+      <p>Completed scans. Restore one to reopen it for editing. SET MAIN SUPPLIER and Quantity CSV send that scan to Vector.</p>
     </div>
     <div id="scanGoodsFinishedList"><div class="loading">Loading…</div></div>
   </div>
@@ -21303,12 +21303,84 @@ async function openScanGoodsFinishedList(){
           <div style="font-size:11px;color:var(--text-dim);">Finished by</div>
           <div>${escapeHtml(s.finished_by || '—')}</div>
         </div>
-        <button class="btn-ghost" style="margin-left:12px;" onclick="event.stopPropagation(); restoreGoodsInSession(${s.session_id})">Restore</button>
+        <button class="btn-ghost" style="margin-left:12px;" onclick="event.stopPropagation(); sendScanGoodsFinishedMainSupplier(${s.session_id})">SET MAIN SUPPLIER</button>
+        <button class="btn-ghost" style="margin-left:8px;" onclick="event.stopPropagation(); sendScanGoodsFinishedQuantityCSV(${s.session_id})">Quantity CSV</button>
+        <button class="btn-ghost" style="margin-left:8px;" onclick="event.stopPropagation(); restoreGoodsInSession(${s.session_id})">Restore</button>
         <a href="#" title="Delete this scan" style="color:var(--danger);margin-left:12px;" onclick="event.preventDefault(); event.stopPropagation(); deleteGoodsInSession(${s.session_id}, 'completed')">✕</a>
       </div>
     `).join('');
   }catch(e){
     box.innerHTML = '<div class="empty-hint" style="color:var(--danger)">Could not load scans</div>';
+    console.error(e);
+  }
+}
+function scanGoodsFinishedGoodRows(items){
+  const grouped = new Map();
+  (items || []).filter(it => !goodsInItemIsDamage(it)).forEach(it => {
+    const name = String(it.item_name || '').trim();
+    const key = name.toLowerCase();
+    const qty = Number(it.quantity) || 0;
+    const existing = grouped.get(key);
+    if(existing){
+      existing.quantity += qty;
+      if(!existing.barcode && it.barcode) existing.barcode = it.barcode;
+    }else{
+      grouped.set(key, { name: name || it.item_name, barcode: it.barcode || '', quantity: qty });
+    }
+  });
+  return Array.from(grouped.values()).filter(it => it.name);
+}
+async function loadScanGoodsFinishedSession(sessionId){
+  const data = await apiGet('goods-in/sessions/' + sessionId + '/');
+  return {
+    session: data.session || {},
+    rows: scanGoodsFinishedGoodRows(data.items || [])
+  };
+}
+async function sendScanGoodsFinishedMainSupplier(sessionId){
+  try{
+    const { session, rows } = await loadScanGoodsFinishedSession(sessionId);
+    if(rows.length === 0){ toast('This scan has no good stock to send'); return; }
+    const supplierName = session.supplier_name || '';
+    const headers = ['Description'];
+    const csvRows = rows.map(it => ({ 'Description': it.name }));
+    const fileName = 'scan-goods-set-main-supplier.csv';
+    downloadFixedNameCSV(fileName, headers, csvRows);
+    if(!supplierName){
+      toast('Main supplier CSV saved — no supplier on this scan, so it was not queued');
+      return;
+    }
+    apiPost('vector-import/queue', { file_name: fileName, csv_content: buildCSVText(headers, csvRows), type: 'SUPPLIER', supplier_name: supplierName })
+      .then(res => { if(res && res.queue_id) trackVectorImportStatus(res.queue_id, 'SUPPLIER'); })
+      .catch(e => console.error('Could not queue main supplier CSV', e));
+  }catch(e){
+    toast('Could not send main supplier for that scan');
+    console.error(e);
+  }
+}
+async function sendScanGoodsFinishedQuantityCSV(sessionId){
+  try{
+    const { session, rows } = await loadScanGoodsFinishedSession(sessionId);
+    if(rows.length === 0){ toast('The Quantity CSV is good stock only, and this scan has none'); return; }
+    const supplierName = session.supplier_name || '';
+    const headers = ['Name', 'Total Quantity', 'Barcode'];
+    const csvRows = rows.map(it => ({
+      'Name': it.name,
+      'Total Quantity': it.quantity,
+      'Barcode': firstBarcode(it.barcode)
+    }));
+    const supplierSlug = supplierName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const fileName = 'scan-goods-quantity-' + supplierSlug + '-' + new Date().toISOString().slice(0,10) + '.csv';
+    downloadFixedNameCSV(fileName, headers, csvRows);
+    if(!supplierName){
+      toast('Quantity CSV saved — no supplier on this scan, so it was not queued for auto-import');
+      return;
+    }
+    apiPost('vector-import/queue', { file_name: fileName, csv_content: buildCSVText(headers, csvRows), type: 'RECEIPT', supplier_name: supplierName })
+      .then(res => { if(res && res.queue_id) trackVectorImportStatus(res.queue_id, 'RECEIPT'); })
+      .catch(e => console.error('Could not queue quantity CSV for remote receipt import', e));
+  }catch(e){
+    toast('Could not send Quantity CSV for that scan');
     console.error(e);
   }
 }
