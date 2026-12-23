@@ -12,6 +12,8 @@ const STATIC_FILES = [
   'veg-flyer.html',
   'wholesale-flyer.html',
   'sw.js',
+  'portal-boot.js',
+  'refresh.html',
   'manifest.json',
   'CNAME',
 ];

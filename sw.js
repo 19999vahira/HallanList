@@ -1,4 +1,4 @@
-const CACHE = 'hallan-portal-v2';
+const CACHE = 'hallan-portal-v3';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -33,17 +33,24 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === 'navigate') {
+  if (shouldNetworkFirst(request, url)) {
     event.respondWith(networkFirst(request));
     return;
   }
   event.respondWith(cacheAfterVisit(request));
 });
 
+function shouldNetworkFirst(request, url) {
+  if (request.mode === 'navigate' || request.destination === 'document') return true;
+  const path = url.pathname;
+  if (path.endsWith('.html') || path.endsWith('/')) return true;
+  return path === '/sw.js' || path === '/portal-boot.js' || path === '/manifest.json' || path === '/refresh.html';
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(request);
+    const response = await fetch(request, { cache: 'no-store' });
     if (response && response.ok && response.type === 'basic') {
       await cache.put(request, response.clone());
     }

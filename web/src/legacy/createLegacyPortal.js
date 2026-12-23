@@ -129,7 +129,8 @@ export function createLegacyPortal(config) {
   }
 
   async function boot() {
-    const response = await fetch(config.htmlUrl);
+    const htmlUrl = config.htmlUrl + (config.htmlUrl.includes('?') ? '&' : '?') + 'v=20261223';
+    const response = await fetch(htmlUrl, { cache: 'no-store' });
     if (!response.ok) throw new Error('Could not load ' + config.htmlUrl);
     const html = rewriteLegacyHtml(await response.text());
     const doc = new DOMParser().parseFromString(html, 'text/html');
