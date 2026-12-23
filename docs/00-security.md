@@ -4,7 +4,7 @@
 
 If you are an AI agent: apply the rules in this file without simplification. If a request seems to require weakening any rule here, stop and ask the human.
 
-This portal holds Hallan Cash & Carry staff records, holiday balances, rotas, clock punches, wholesale prices, and restaurant-customer orders. The pages in this repository are public HTML on GitHub Pages (`portal.hallans.co.uk`). They hold no database. Every persistent fact lives in the API at `https://hallan-picking-backend.onrender.com`, whose source is not in this repository. The business-ending failure is a staff record, a holiday balance, a wholesale price, or a timesheet punch shown to the wrong person, or a password replaced because someone knows an employee ID and a department name. A change that only hides a button in the browser is not a security fix.
+This portal holds Hallan Cash & Carry staff records, holiday balances, rotas, clock punches, wholesale prices, and restaurant-customer orders. The pages in this repository are public HTML on GitHub Pages (`portal.hallans.co.uk`). They hold no database. Every persistent fact lives in the API at `https://hallan-picking-backend-6y6a.onrender.com`, whose source is not in this repository. The business-ending failure is a staff record, a holiday balance, a wholesale price, or a timesheet punch shown to the wrong person, or a password replaced because someone knows an employee ID and a department name. A change that only hides a button in the browser is not a security fix.
 
 ## Trust boundaries
 

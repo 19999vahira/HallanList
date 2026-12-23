@@ -1,6 +1,6 @@
 # API
 
-The pages call one API. Base URL in production is `https://hallan-picking-backend.onrender.com`. On `localhost` or `127.0.0.1` it is `http://localhost:3000`. Most picking calls append `/api/`. The rota pages put `/api/` in the path themselves.
+The pages call one API. Base URL in production is `https://hallan-picking-backend-6y6a.onrender.com`. On `localhost` or `127.0.0.1` it is `http://localhost:3000`. Most picking calls append `/api/`. The rota pages put `/api/` in the path themselves.
 
 Rate limits are not set in this repository. Webhook signature checks are not visible here. Both stay unknown until the API is reviewed. Ownership rules are in [00-security.md](00-security.md).
 

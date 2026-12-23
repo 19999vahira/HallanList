@@ -26,7 +26,7 @@ export function apiBase() {
   const host = location.hostname;
   const origin = host === 'localhost' || host === '127.0.0.1'
     ? 'http://localhost:3000'
-    : 'https://hallan-picking-backend.onrender.com';
+    : 'https://hallan-picking-backend-6y6a.onrender.com';
   return origin + '/api/';
 }
 

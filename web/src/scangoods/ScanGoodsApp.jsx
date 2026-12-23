@@ -10,7 +10,7 @@ function apiOrigin() {
   const host = location.hostname;
   const root = host === 'localhost' || host === '127.0.0.1'
     ? 'http://localhost:3000'
-    : 'https://hallan-picking-backend.onrender.com';
+    : 'https://hallan-picking-backend-6y6a.onrender.com';
   return root + '/api/scan-portal/';
 }
 
