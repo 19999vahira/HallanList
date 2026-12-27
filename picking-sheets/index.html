@@ -1074,6 +1074,12 @@ if ('serviceWorker' in navigator) {
   }
   table.finaltable td{padding:10px;border-top:1px solid var(--line);font-size:13px;}
   table.finaltable td.qtycell,table.finaltable th.qtycell{text-align:right;font-family:'JetBrains Mono',monospace;font-weight:700;}
+  .promo-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:0 0 16px;}
+  .promo-card{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--promo-color,#b8860b);border-radius:12px;padding:14px 16px;}
+  .promo-card .promo-num{font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:700;color:var(--promo-color,#b8860b);}
+  .promo-card h3{margin:6px 0 0;font-size:14px;}
+  .promo-card p{margin:4px 0 0;color:var(--text-dim);font-size:12px;line-height:1.4;}
+  .promo-reason{color:var(--text-dim);font-size:12px;margin-top:3px;}
 
   /* ---- Create Invoice: Steps 1 & 2 (Match, Quantity per Box) — these are
      used hands-on out on the floor, so below 640px each row becomes a
@@ -1752,6 +1758,12 @@ if ('serviceWorker' in navigator) {
         <div class="num">13 &middot; IN</div>
         <h3>Goods In</h3>
         <p>Supplier orders that have been placed, and when they are expected.</p>
+      </div>
+      <div class="tile" data-admin-only="1" style="--tile-color:#ea580c;display:none;" onclick="openPromotions()">
+        <div class="tile-icon">🏷️</div>
+        <div class="num">ADMIN</div>
+        <h3>Promotions</h3>
+        <p>Sales analysis and suggested offers from the last 28 days of till sales.</p>
       </div>
       <div class="tile" data-admin-only="1" style="--tile-color:#475569;display:none;" onclick="openManageUsers()">
         <div class="tile-icon">👤</div>
@@ -2645,6 +2657,24 @@ if ('serviceWorker' in navigator) {
   </div>
 
   <!-- WHOLESALE PRICING LIST -->
+  <div id="view-promotions" class="view">
+    <div class="crumbrow">
+      <button onclick="goHome()">Home</button><span class="sep">/</span>
+      <span class="current">Promotions</span>
+    </div>
+    <div class="hero">
+      <div class="eyebrow">Sales &middot; 28 days</div>
+      <h2>Promotions</h2>
+      <p>Python reads till sales and stock, then suggests what to promote, what to protect, and what is slowing down. Prices are not changed from this screen.</p>
+    </div>
+    <div class="actionbar no-print">
+      <input type="text" id="promotionsSearch" class="historysearch" placeholder="Search item or department…" oninput="renderPromotions()">
+      <button class="btn-amber" onclick="runPromotionsAnalysis()">Run analysis</button>
+    </div>
+    <div id="promotionsStatus" class="empty-hint" style="margin-bottom:12px;">Open this screen to load the latest sales analysis.</div>
+    <div id="promotionsContent"></div>
+  </div>
+
   <div id="view-wholesale" class="view">
     <div class="crumbrow">
       <button onclick="goHome()">Home</button><span class="sep">/</span>
@@ -9421,6 +9451,109 @@ async function saveWarehouseDamageEditItem(){
     toast('Could not save changes');
     console.error(e);
   }
+}
+
+let promotionsDashboard = null;
+function openPromotions(){
+  if(!portalSession || portalSession.role !== 'admin'){
+    toast('Promotions is for admins only');
+    goHome();
+    return;
+  }
+  showView('view-promotions');
+  loadPromotionsDashboard(false);
+}
+async function loadPromotionsDashboard(forceRefresh){
+  const status = document.getElementById('promotionsStatus');
+  const content = document.getElementById('promotionsContent');
+  status.textContent = forceRefresh ? 'Running sales analysis…' : 'Loading sales analysis…';
+  content.innerHTML = '';
+  try{
+    const data = forceRefresh
+      ? await apiPost('promotions/run', {})
+      : await apiGet('promotions/dashboard');
+    promotionsDashboard = data;
+    renderPromotions();
+  }catch(e){
+    promotionsDashboard = null;
+    status.textContent = e.message || 'Could not load promotions';
+    console.error(e);
+  }
+}
+async function runPromotionsAnalysis(){
+  await loadPromotionsDashboard(true);
+}
+function promoMoney(value){
+  if(value === null || value === undefined || value === '') return '—';
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(2) : '—';
+}
+function promoQty(value){
+  const n = Number(value);
+  return Number.isFinite(n) ? String(n) : '0';
+}
+function promoMatches(item, q){
+  if(!q) return true;
+  const hay = ((item.item_name || '') + ' ' + (item.department_name || '') + ' ' + (item.reason || '')).toLowerCase();
+  return hay.includes(q);
+}
+function promoTable(rows){
+  if(!rows.length) return '<div class="empty-hint">No items in this list.</div>';
+  return '<div style="overflow-x:auto;"><table class="finaltable"><thead><tr>'
+    + '<th>Item</th><th>Department</th><th class="qtycell">Stock</th><th class="qtycell">7 days</th>'
+    + '<th class="qtycell">28 days</th><th class="qtycell">Weeks cover</th><th class="qtycell">Retail</th>'
+    + '</tr></thead><tbody>'
+    + rows.map(item => '<tr><td>' + escapeHtml(item.item_name || '')
+      + '<div class="promo-reason">' + escapeHtml(item.reason || '') + '</div></td>'
+      + '<td>' + escapeHtml(item.department_name || '') + '</td>'
+      + '<td class="qtycell">' + promoQty(item.qty_on_hand) + '</td>'
+      + '<td class="qtycell">' + promoQty(item.qty_sold_7) + '</td>'
+      + '<td class="qtycell">' + promoQty(item.qty_sold_28) + '</td>'
+      + '<td class="qtycell">' + (item.weeks_cover == null ? '—' : promoQty(item.weeks_cover)) + '</td>'
+      + '<td class="qtycell">' + promoMoney(item.retail_price) + '</td></tr>').join('')
+    + '</tbody></table></div>';
+}
+function renderPromotions(){
+  const status = document.getElementById('promotionsStatus');
+  const content = document.getElementById('promotionsContent');
+  const data = promotionsDashboard;
+  if(!data){
+    content.innerHTML = '';
+    return;
+  }
+  const run = data.run;
+  if(!run){
+    status.textContent = data.error || 'No analysis has been saved yet. Click Run analysis.';
+    content.innerHTML = '';
+    return;
+  }
+  const finished = run.finished_at ? String(run.finished_at).replace('T', ' ').slice(0, 16) : '';
+  status.textContent = (data.warning ? data.warning + ' ' : '')
+    + (run.message || 'Latest analysis')
+    + (finished ? ' · ' + finished : '');
+  const q = (document.getElementById('promotionsSearch').value || '').trim().toLowerCase();
+  const promote = ((data.items && data.items.promote) || []).filter(item => promoMatches(item, q));
+  const protect = ((data.items && data.items.protect) || []).filter(item => promoMatches(item, q));
+  const watch = ((data.items && data.items.watch) || []).filter(item => promoMatches(item, q));
+  const depts = data.departments || [];
+  content.innerHTML =
+    '<div class="promo-cards">'
+    + '<div class="promo-card" style="--promo-color:#ea580c;"><div class="promo-num">' + promote.length + '</div><h3>Promote</h3><p>Stock sitting with weak sales.</p></div>'
+    + '<div class="promo-card" style="--promo-color:#059669;"><div class="promo-num">' + protect.length + '</div><h3>Protect</h3><p>Fast sellers. Keep stock up.</p></div>'
+    + '<div class="promo-card" style="--promo-color:#2563eb;"><div class="promo-num">' + watch.length + '</div><h3>Watch</h3><p>Sales dropped this week.</p></div>'
+    + '</div>'
+    + '<div class="hero" style="margin-bottom:10px;"><h2 style="font-size:18px;">Suggested promotions</h2></div>'
+    + promoTable(promote)
+    + '<div class="hero" style="margin:18px 0 10px;"><h2 style="font-size:18px;">Protect these fast sellers</h2></div>'
+    + promoTable(protect)
+    + '<div class="hero" style="margin:18px 0 10px;"><h2 style="font-size:18px;">Slowing down this week</h2></div>'
+    + promoTable(watch)
+    + '<div class="hero" style="margin:18px 0 10px;"><h2 style="font-size:18px;">Departments, last 28 days</h2></div>'
+    + (depts.length
+      ? '<div style="overflow-x:auto;"><table class="finaltable"><thead><tr><th>Department</th><th class="qtycell">Items</th><th class="qtycell">Sold</th><th class="qtycell">Stock</th></tr></thead><tbody>'
+        + depts.map(d => '<tr><td>' + escapeHtml(d.department_name || '') + '</td><td class="qtycell">' + promoQty(d.item_count) + '</td><td class="qtycell">' + promoQty(d.qty_sold_28) + '</td><td class="qtycell">' + promoQty(d.qty_on_hand) + '</td></tr>').join('')
+        + '</tbody></table></div>'
+      : '<div class="empty-hint">No department totals yet.</div>');
 }
 
 async function openWholesalePricing(){
