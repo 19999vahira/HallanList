@@ -1762,7 +1762,7 @@ if ('serviceWorker' in navigator) {
       <div class="tile" data-admin-only="1" style="--tile-color:#ea580c;display:none;" onclick="openPromotions()">
         <div class="tile-icon">🏷️</div>
         <div class="num">ADMIN</div>
-        <h3>Promotions</h3>
+        <h3>Data Analysis</h3>
         <p>Sales analysis and suggested offers from the last 28 days of till sales.</p>
       </div>
       <div class="tile" data-admin-only="1" style="--tile-color:#475569;display:none;" onclick="openManageUsers()">
@@ -2660,11 +2660,11 @@ if ('serviceWorker' in navigator) {
   <div id="view-promotions" class="view">
     <div class="crumbrow">
       <button onclick="goHome()">Home</button><span class="sep">/</span>
-      <span class="current">Promotions</span>
+      <span class="current">Data Analysis</span>
     </div>
     <div class="hero">
       <div class="eyebrow">Sales &middot; 28 days</div>
-      <h2>Promotions</h2>
+      <h2>Data Analysis</h2>
       <p>Python reads till sales and stock, then suggests what to promote, what to protect, and what is slowing down. Prices are not changed from this screen.</p>
     </div>
     <div class="actionbar no-print">
@@ -9456,7 +9456,7 @@ async function saveWarehouseDamageEditItem(){
 let promotionsDashboard = null;
 function openPromotions(){
   if(!portalSession || portalSession.role !== 'admin'){
-    toast('Promotions is for admins only');
+    toast('Data Analysis is for admins only');
     goHome();
     return;
   }
@@ -9476,7 +9476,7 @@ async function loadPromotionsDashboard(forceRefresh){
     renderPromotions();
   }catch(e){
     promotionsDashboard = null;
-    status.textContent = e.message || 'Could not load promotions';
+    status.textContent = e.message || 'Could not load data analysis';
     console.error(e);
   }
 }
@@ -9542,7 +9542,7 @@ function renderPromotions(){
     + '<div class="promo-card" style="--promo-color:#059669;"><div class="promo-num">' + protect.length + '</div><h3>Protect</h3><p>Fast sellers. Keep stock up.</p></div>'
     + '<div class="promo-card" style="--promo-color:#2563eb;"><div class="promo-num">' + watch.length + '</div><h3>Watch</h3><p>Sales dropped this week.</p></div>'
     + '</div>'
-    + '<div class="hero" style="margin-bottom:10px;"><h2 style="font-size:18px;">Suggested promotions</h2></div>'
+    + '<div class="hero" style="margin-bottom:10px;"><h2 style="font-size:18px;">Suggested to promote</h2></div>'
     + promoTable(promote)
     + '<div class="hero" style="margin:18px 0 10px;"><h2 style="font-size:18px;">Protect these fast sellers</h2></div>'
     + promoTable(protect)

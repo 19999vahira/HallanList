@@ -158,6 +158,7 @@ export const pickingRoutes = [
   { path: '/picking/admin/users', viewId: 'view-manage-users', Page: PickingManageUsersPage },
   { path: '/picking/admin/ips', viewId: 'view-manage-ips', Page: PickingManageIpsPage },
   { path: '/picking/wholesale', viewId: 'view-wholesale', Page: PickingWholesalePage },
+  { path: '/picking/data-analysis', viewId: 'view-promotions', Page: PickingPromotionsPage },
   { path: '/picking/promotions', viewId: 'view-promotions', Page: PickingPromotionsPage },
   { path: '/picking/lists/retail', viewId: 'view-retail-home', Page: PickingRetailHomePage },
   { path: '/picking/lists/retail/block', viewId: 'view-retail-block-index', Page: PickingRetailBlockIndexPage },

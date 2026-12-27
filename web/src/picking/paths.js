@@ -8,7 +8,7 @@ const EXACT = {
   'view-manage-users': '/picking/admin/users',
   'view-manage-ips': '/picking/admin/ips',
   'view-wholesale': '/picking/wholesale',
-  'view-promotions': '/picking/promotions',
+  'view-promotions': '/picking/data-analysis',
   'view-retail-home': '/picking/lists/retail',
   'view-retail-block-index': '/picking/lists/retail/block',
   'view-retail-block-detail': '/picking/lists/retail/block/detail',
