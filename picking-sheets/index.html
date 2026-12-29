@@ -16763,7 +16763,7 @@ function setWaTab(tab){
   document.getElementById('waBroadcastTab').style.display = tab === 'broadcast' ? '' : 'none';
   document.getElementById('waInboxTab').style.display = tab === 'inbox' ? '' : 'none';
   if(tab === 'inbox'){
-    renderWaInbox();
+    loadWaInbox();
     if(!waAutoreplyLoaded) loadWaAutoreplyText();
     if(!waForwardPhoneLoaded) loadWaForwardPhone();
   }
