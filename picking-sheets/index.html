@@ -1080,6 +1080,15 @@ if ('serviceWorker' in navigator) {
   .promo-card h3{margin:6px 0 0;font-size:14px;}
   .promo-card p{margin:4px 0 0;color:var(--text-dim);font-size:12px;line-height:1.4;}
   .promo-reason{color:var(--text-dim);font-size:12px;margin-top:3px;}
+  .magazine-builder{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 16px;}
+  .magazine-builder h3{margin:0 0 8px;font-size:16px;}
+  .magazine-templates{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px;}
+  .magazine-templates button.active{outline:2px solid #1fa855;}
+  .magazine-preview{width:270px;max-width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;margin:8px 0 12px;}
+  .magazine-preview canvas{width:100%;height:auto;display:block;}
+  .magazine-picked{margin:8px 0;font-size:13px;}
+  tr.magazine-pickable{cursor:pointer;}
+  tr.magazine-pickable:hover{background:rgba(31,168,85,.08);}
 
   /* ---- Create Invoice: Steps 1 & 2 (Match, Quantity per Box) — these are
      used hands-on out on the floor, so below 640px each row becomes a
@@ -2668,8 +2677,26 @@ if ('serviceWorker' in navigator) {
       <p>Python reads till sales and stock, then suggests what to promote, what to protect, and what is slowing down. Prices are not changed from this screen.</p>
     </div>
     <div class="actionbar no-print">
+      <button class="btn-amber" onclick="openMagazineBuilder()">Create Promotion</button>
       <input type="text" id="promotionsSearch" class="historysearch" placeholder="Search item or department…" oninput="renderPromotions()">
       <button class="btn-amber" onclick="runPromotionsAnalysis()">Run analysis</button>
+    </div>
+    <div id="magazineBuilder" class="magazine-builder" style="display:none;">
+      <h3>Create Promotion</h3>
+      <p>Click analysis rows to add them, choose a magazine template, then download the image and attach it in WhatsApp Broadcast as Only image.</p>
+      <div class="magazine-templates">
+        <button type="button" class="btn-ghost" data-template="cover" onclick="setMagazineTemplate('cover')">Weekly magazine cover</button>
+        <button type="button" class="btn-ghost" data-template="grid" onclick="setMagazineTemplate('grid')">Grid magazine</button>
+        <button type="button" class="btn-ghost" data-template="department" onclick="setMagazineTemplate('department')">Department special</button>
+      </div>
+      <div class="magazine-picked" id="magazinePicked">No items added yet.</div>
+      <div class="magazine-preview"><canvas id="magazinePreview" width="540" height="720"></canvas></div>
+      <div class="actionbar no-print">
+        <button class="btn-amber" onclick="downloadMagazineImage()">Download</button>
+        <button class="btn-ghost" onclick="saveMagazine()">Save magazine</button>
+        <button class="btn-ghost" onclick="closeMagazineBuilder()">Close</button>
+      </div>
+      <div id="magazineStatus" class="empty-hint"></div>
     </div>
     <div id="promotionsStatus" class="empty-hint" style="margin-bottom:12px;">Open this screen to load the latest sales analysis.</div>
     <div id="promotionsContent"></div>
@@ -9543,17 +9570,217 @@ function renderPromotions(){
     + '<div class="promo-card" style="--promo-color:#2563eb;"><div class="promo-num">' + watch.length + '</div><h3>Watch</h3><p>Sales dropped this week.</p></div>'
     + '</div>'
     + '<div class="hero" style="margin-bottom:10px;"><h2 style="font-size:18px;">Suggested to promote</h2></div>'
-    + promoTable(promote)
+    + (magazineBuilderOpen ? magazinePromoTable(promote) : promoTable(promote))
     + '<div class="hero" style="margin:18px 0 10px;"><h2 style="font-size:18px;">Protect these fast sellers</h2></div>'
-    + promoTable(protect)
+    + (magazineBuilderOpen ? magazinePromoTable(protect) : promoTable(protect))
     + '<div class="hero" style="margin:18px 0 10px;"><h2 style="font-size:18px;">Slowing down this week</h2></div>'
-    + promoTable(watch)
+    + (magazineBuilderOpen ? magazinePromoTable(watch) : promoTable(watch))
     + '<div class="hero" style="margin:18px 0 10px;"><h2 style="font-size:18px;">Departments, last 28 days</h2></div>'
     + (depts.length
       ? '<div style="overflow-x:auto;"><table class="finaltable"><thead><tr><th>Department</th><th class="qtycell">Items</th><th class="qtycell">Sold</th><th class="qtycell">Stock</th></tr></thead><tbody>'
         + depts.map(d => '<tr><td>' + escapeHtml(d.department_name || '') + '</td><td class="qtycell">' + promoQty(d.item_count) + '</td><td class="qtycell">' + promoQty(d.qty_sold_28) + '</td><td class="qtycell">' + promoQty(d.qty_on_hand) + '</td></tr>').join('')
         + '</tbody></table></div>'
       : '<div class="empty-hint">No department totals yet.</div>');
+  if(magazineBuilderOpen){
+    renderMagazinePicked();
+    drawMagazinePreview();
+  }
+}
+
+let magazineBuilderOpen = false;
+let magazineTemplate = 'cover';
+let magazineItems = [];
+
+function magazineItemKey(item){
+  return String(item.stockid || '') + '|' + String(item.item_name || '');
+}
+function magazinePromoTable(rows){
+  if(!rows.length) return '<div class="empty-hint">No items in this list.</div>';
+  return '<div style="overflow-x:auto;"><table class="finaltable"><thead><tr>'
+    + '<th>Item</th><th>Department</th><th class="qtycell">Stock</th><th class="qtycell">7 days</th>'
+    + '<th class="qtycell">28 days</th><th class="qtycell">Weeks cover</th><th class="qtycell">Retail</th>'
+    + '</tr></thead><tbody>'
+    + rows.map(item => '<tr class="magazine-pickable" onclick="toggleMagazineItem(' + escapeHtml(JSON.stringify(magazineItemKey(item))) + ')">'
+      + '<td>' + escapeHtml(item.item_name || '')
+      + '<div class="promo-reason">' + escapeHtml(item.reason || '') + '</div></td>'
+      + '<td>' + escapeHtml(item.department_name || '') + '</td>'
+      + '<td class="qtycell">' + promoQty(item.qty_on_hand) + '</td>'
+      + '<td class="qtycell">' + promoQty(item.qty_sold_7) + '</td>'
+      + '<td class="qtycell">' + promoQty(item.qty_sold_28) + '</td>'
+      + '<td class="qtycell">' + (item.weeks_cover == null ? '—' : promoQty(item.weeks_cover)) + '</td>'
+      + '<td class="qtycell">' + promoMoney(item.retail_price) + '</td></tr>').join('')
+    + '</tbody></table></div>';
+}
+function magazineSourceItems(){
+  const data = promotionsDashboard || {};
+  const items = data.items || {};
+  return [].concat(items.promote || [], items.protect || [], items.watch || []);
+}
+function openMagazineBuilder(){
+  magazineBuilderOpen = true;
+  const box = document.getElementById('magazineBuilder');
+  if(box) box.style.display = '';
+  setMagazineTemplate(magazineTemplate || 'cover');
+  renderPromotions();
+}
+function closeMagazineBuilder(){
+  magazineBuilderOpen = false;
+  const box = document.getElementById('magazineBuilder');
+  if(box) box.style.display = 'none';
+  renderPromotions();
+}
+function setMagazineTemplate(key){
+  magazineTemplate = ['cover', 'grid', 'department'].includes(key) ? key : 'cover';
+  document.querySelectorAll('.magazine-templates button').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-template') === magazineTemplate);
+  });
+  drawMagazinePreview();
+}
+function toggleMagazineItem(key){
+  const item = magazineSourceItems().find(row => magazineItemKey(row) === key);
+  if(!item) return;
+  const index = magazineItems.findIndex(row => magazineItemKey(row) === key);
+  if(index >= 0) magazineItems.splice(index, 1);
+  else if(magazineItems.length < 12) magazineItems.push(item);
+  else toast('A magazine can hold up to 12 items');
+  renderMagazinePicked();
+  drawMagazinePreview();
+}
+function renderMagazinePicked(){
+  const el = document.getElementById('magazinePicked');
+  if(!el) return;
+  if(!magazineItems.length){
+    el.textContent = 'No items added yet. Click a row in the analysis tables.';
+    return;
+  }
+  el.innerHTML = magazineItems.map(item => escapeHtml(item.item_name || '') + ' · £' + promoMoney(item.retail_price)).join('<br>');
+}
+function magazineLimit(){
+  if(magazineTemplate === 'cover') return 6;
+  if(magazineTemplate === 'department') return 8;
+  return 12;
+}
+function magazineDrawItems(){
+  let items = magazineItems.slice();
+  if(magazineTemplate === 'department' && items.length){
+    const dept = items[0].department_name || '';
+    items = items.filter(item => (item.department_name || '') === dept);
+  }
+  return items.slice(0, magazineLimit());
+}
+function drawMagazinePreview(){
+  const canvas = document.getElementById('magazinePreview');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const items = magazineDrawItems();
+  ctx.fillStyle = '#132f4d';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#1fa855';
+  ctx.fillRect(0, 0, canvas.width, 88);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 28px Arial';
+  ctx.fillText('Hallan Cash & Carry', 24, 40);
+  ctx.font = '700 18px Arial';
+  ctx.fillText(magazineTemplate === 'department'
+    ? ((items[0] && items[0].department_name) || 'Department special')
+    : 'Weekly promotional magazine', 24, 68);
+  ctx.fillStyle = '#f3d27a';
+  ctx.font = '700 16px Arial';
+  ctx.fillText(magazineTemplate === 'grid' ? 'This week\'s offers' : 'In store this week', 24, 118);
+  if(!items.length){
+    ctx.fillStyle = '#d6deea';
+    ctx.font = '16px Arial';
+    ctx.fillText('Add analysis items to build this magazine.', 24, 160);
+    return;
+  }
+  if(magazineTemplate === 'grid'){
+    items.forEach((item, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = 24 + col * 250;
+      const y = 140 + row * 90;
+      ctx.fillStyle = '#1b3d63';
+      ctx.fillRect(x, y, 236, 78);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 14px Arial';
+      wrapMagazineText(ctx, item.item_name || '', x + 10, y + 24, 216, 16);
+      ctx.fillStyle = '#f3d27a';
+      ctx.font = '700 16px Arial';
+      ctx.fillText('£' + promoMoney(item.retail_price), x + 10, y + 66);
+    });
+    return;
+  }
+  items.forEach((item, i) => {
+    const y = 140 + i * 78;
+    ctx.fillStyle = '#1b3d63';
+    ctx.fillRect(24, y, 492, 68);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 16px Arial';
+    wrapMagazineText(ctx, item.item_name || '', 36, y + 26, 340, 18);
+    ctx.fillStyle = '#c9d6e8';
+    ctx.font = '13px Arial';
+    ctx.fillText(item.department_name || '', 36, y + 54);
+    ctx.fillStyle = '#f3d27a';
+    ctx.font = '700 20px Arial';
+    ctx.fillText('£' + promoMoney(item.retail_price), 400, y + 42);
+  });
+}
+function wrapMagazineText(ctx, text, x, y, maxWidth, lineHeight){
+  const words = String(text || '').split(/\s+/);
+  let line = '';
+  let top = y;
+  words.forEach(word => {
+    const test = line ? line + ' ' + word : word;
+    if(ctx.measureText(test).width > maxWidth && line){
+      ctx.fillText(line, x, top);
+      line = word;
+      top += lineHeight;
+    }else{
+      line = test;
+    }
+  });
+  if(line) ctx.fillText(line, x, top);
+}
+function downloadMagazineImage(){
+  drawMagazinePreview();
+  const canvas = document.getElementById('magazinePreview');
+  if(!canvas) return;
+  if(!magazineItems.length){
+    toast('Add analysis items before downloading');
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = canvas.toDataURL('image/jpeg', 0.92);
+  link.download = 'hallan-magazine-' + magazineTemplate + '.jpg';
+  link.click();
+}
+async function saveMagazine(){
+  const status = document.getElementById('magazineStatus');
+  if(!magazineItems.length){
+    toast('Add analysis items before saving');
+    return;
+  }
+  drawMagazinePreview();
+  const canvas = document.getElementById('magazinePreview');
+  try{
+    const saved = await apiPost('promotions/magazines', {
+      template_key: magazineTemplate,
+      items: magazineItems.map(item => ({
+        stockid: item.stockid,
+        item_name: item.item_name,
+        department_name: item.department_name,
+        retail_price: item.retail_price,
+        suggestion: item.suggestion
+      })),
+      image_data: canvas ? canvas.toDataURL('image/jpeg', 0.92) : ''
+    });
+    if(status) status.textContent = 'Magazine saved. Download the image, then attach it in WhatsApp Broadcast as Only image and send it to Loyalty Promotions.';
+    toast('Magazine saved');
+    return saved;
+  }catch(e){
+    if(status) status.textContent = e.message || 'Could not save the magazine';
+    toast(e.message || 'Could not save the magazine');
+  }
 }
 
 async function openWholesalePricing(){
