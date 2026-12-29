@@ -1083,12 +1083,22 @@ if ('serviceWorker' in navigator) {
   .magazine-builder{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 16px;}
   .magazine-builder h3{margin:0 0 8px;font-size:16px;}
   .magazine-templates{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px;}
-  .magazine-templates button.active{outline:2px solid #1fa855;}
-  .magazine-preview{width:270px;max-width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;margin:8px 0 12px;}
+  .magazine-templates button.active{outline:2px solid #c79d11;}
+  .magazine-search{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px;}
+  .magazine-search input{flex:1;min-width:180px;}
+  .magazine-hits{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;}
+  .magazine-hit{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;}
+  .magazine-hit:hover{background:#fff6e8;}
+  .magazine-hit-pic,.magazine-row-pic{width:56px;height:56px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#fff;flex-shrink:0;}
+  .magazine-hit-none,.magazine-row-none{width:56px;height:56px;border-radius:8px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text-dim);text-align:center;flex-shrink:0;background:#fff;}
+  .magazine-hit-name{font-weight:700;font-size:13px;}
+  .magazine-hit-meta{color:var(--text-dim);font-size:12px;margin-top:2px;}
+  .magazine-preview{width:380px;max-width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;margin:8px 0 12px;box-shadow:0 2px 10px rgba(0,0,0,.12);}
   .magazine-preview canvas{width:100%;height:auto;display:block;}
   .magazine-picked{margin:8px 0;font-size:13px;}
+  .magazine-picked-row{display:flex;align-items:center;gap:8px;margin:6px 0;}
   tr.magazine-pickable{cursor:pointer;}
-  tr.magazine-pickable:hover{background:rgba(31,168,85,.08);}
+  tr.magazine-pickable:hover{background:rgba(199,157,17,.10);}
 
   /* ---- Create Invoice: Steps 1 & 2 (Match, Quantity per Box) — these are
      used hands-on out on the floor, so below 640px each row becomes a
@@ -2683,14 +2693,19 @@ if ('serviceWorker' in navigator) {
     </div>
     <div id="magazineBuilder" class="magazine-builder" style="display:none;">
       <h3>Create Promotion</h3>
-      <p>Click analysis rows to add them, choose a magazine template, then download the image and attach it in WhatsApp Broadcast as Only image.</p>
+      <p>Search a product by name or barcode, or click analysis rows to add them. Pictures come from the OneDrive product photos. Choose a wholesale flyer magazine, then download the image and attach it in WhatsApp Broadcast as Only image.</p>
+      <div class="magazine-search">
+        <input type="text" id="magazineProductSearch" class="historysearch" placeholder="Search product name or barcode…" onkeydown="if(event.key==='Enter'){event.preventDefault();searchMagazineProduct();}">
+        <button type="button" class="btn-amber" onclick="searchMagazineProduct()">Search</button>
+      </div>
+      <div class="magazine-hits" id="magazineSearchResults"></div>
       <div class="magazine-templates">
         <button type="button" class="btn-ghost" data-template="cover" onclick="setMagazineTemplate('cover')">Weekly magazine cover</button>
         <button type="button" class="btn-ghost" data-template="grid" onclick="setMagazineTemplate('grid')">Grid magazine</button>
         <button type="button" class="btn-ghost" data-template="department" onclick="setMagazineTemplate('department')">Department special</button>
       </div>
       <div class="magazine-picked" id="magazinePicked">No items added yet.</div>
-      <div class="magazine-preview"><canvas id="magazinePreview" width="540" height="720"></canvas></div>
+      <div class="magazine-preview"><canvas id="magazinePreview" width="840" height="1188"></canvas></div>
       <div class="actionbar no-print">
         <button class="btn-amber" onclick="downloadMagazineImage()">Download</button>
         <button class="btn-ghost" onclick="saveMagazine()">Save magazine</button>
@@ -9583,24 +9598,78 @@ function renderPromotions(){
       : '<div class="empty-hint">No department totals yet.</div>');
   if(magazineBuilderOpen){
     renderMagazinePicked();
+    const ids = magazineSourceItems().map(item => Number(item.stockid)).filter(Number.isFinite);
+    ensureMagazineThumbs(ids).then(() => {
+      if(!magazineBuilderOpen) return;
+      renderPromotionsTablesOnly();
+      renderMagazinePicked();
+      drawMagazinePreview();
+    });
     drawMagazinePreview();
   }
+}
+function renderPromotionsTablesOnly(){
+  const content = document.getElementById('promotionsContent');
+  const data = promotionsDashboard;
+  if(!content || !data || !data.run || !magazineBuilderOpen) return;
+  const q = (document.getElementById('promotionsSearch').value || '').trim().toLowerCase();
+  const promote = ((data.items && data.items.promote) || []).filter(item => promoMatches(item, q));
+  const protect = ((data.items && data.items.protect) || []).filter(item => promoMatches(item, q));
+  const watch = ((data.items && data.items.watch) || []).filter(item => promoMatches(item, q));
+  const depts = data.departments || [];
+  content.innerHTML =
+    '<div class="promo-cards">'
+    + '<div class="promo-card" style="--promo-color:#ea580c;"><div class="promo-num">' + promote.length + '</div><h3>Promote</h3><p>Stock sitting with weak sales.</p></div>'
+    + '<div class="promo-card" style="--promo-color:#059669;"><div class="promo-num">' + protect.length + '</div><h3>Protect</h3><p>Fast sellers. Keep stock up.</p></div>'
+    + '<div class="promo-card" style="--promo-color:#2563eb;"><div class="promo-num">' + watch.length + '</div><h3>Watch</h3><p>Sales dropped this week.</p></div>'
+    + '</div>'
+    + '<div class="hero" style="margin-bottom:10px;"><h2 style="font-size:18px;">Suggested to promote</h2></div>'
+    + magazinePromoTable(promote)
+    + '<div class="hero" style="margin:18px 0 10px;"><h2 style="font-size:18px;">Protect these fast sellers</h2></div>'
+    + magazinePromoTable(protect)
+    + '<div class="hero" style="margin:18px 0 10px;"><h2 style="font-size:18px;">Slowing down this week</h2></div>'
+    + magazinePromoTable(watch)
+    + '<div class="hero" style="margin:18px 0 10px;"><h2 style="font-size:18px;">Departments, last 28 days</h2></div>'
+    + (depts.length
+      ? '<div style="overflow-x:auto;"><table class="finaltable"><thead><tr><th>Department</th><th class="qtycell">Items</th><th class="qtycell">Sold</th><th class="qtycell">Stock</th></tr></thead><tbody>'
+        + depts.map(d => '<tr><td>' + escapeHtml(d.department_name || '') + '</td><td class="qtycell">' + promoQty(d.item_count) + '</td><td class="qtycell">' + promoQty(d.qty_sold_28) + '</td><td class="qtycell">' + promoQty(d.qty_on_hand) + '</td></tr>').join('')
+        + '</tbody></table></div>'
+      : '<div class="empty-hint">No department totals yet.</div>');
 }
 
 let magazineBuilderOpen = false;
 let magazineTemplate = 'cover';
 let magazineItems = [];
+let magazineThumbs = new Map();
+let magazineThumbMiss = new Set();
+let magazineThumbWait = new Set();
+let magazineThumbTries = new Map();
+let magazineDepartments = new Map();
+let magazineSearchHits = [];
+let magazineCoverImg = null;
+let magazineDrawToken = 0;
+let magazineSearchTimer = 0;
 
 function magazineItemKey(item){
   return String(item.stockid || '') + '|' + String(item.item_name || '');
 }
+function magazinePicHtml(stockid, kind){
+  const id = Number(stockid);
+  const url = Number.isFinite(id) ? magazineThumbs.get(id) : '';
+  const picClass = kind === 'row' ? 'magazine-row-pic' : 'magazine-hit-pic';
+  const noneClass = kind === 'row' ? 'magazine-row-none' : 'magazine-hit-none';
+  if(url) return '<img class="' + picClass + '" src="' + escapeHtml(url) + '" alt="">';
+  if(Number.isFinite(id) && magazineThumbWait.has(id)) return '<div class="' + noneClass + '">…</div>';
+  return '<div class="' + noneClass + '">No image</div>';
+}
 function magazinePromoTable(rows){
   if(!rows.length) return '<div class="empty-hint">No items in this list.</div>';
   return '<div style="overflow-x:auto;"><table class="finaltable"><thead><tr>'
-    + '<th>Item</th><th>Department</th><th class="qtycell">Stock</th><th class="qtycell">7 days</th>'
+    + '<th>Picture</th><th>Item</th><th>Department</th><th class="qtycell">Stock</th><th class="qtycell">7 days</th>'
     + '<th class="qtycell">28 days</th><th class="qtycell">Weeks cover</th><th class="qtycell">Retail</th>'
     + '</tr></thead><tbody>'
     + rows.map(item => '<tr class="magazine-pickable" onclick="toggleMagazineItem(' + escapeHtml(JSON.stringify(magazineItemKey(item))) + ')">'
+      + '<td>' + magazinePicHtml(item.stockid, 'row') + '</td>'
       + '<td>' + escapeHtml(item.item_name || '')
       + '<div class="promo-reason">' + escapeHtml(item.reason || '') + '</div></td>'
       + '<td>' + escapeHtml(item.department_name || '') + '</td>'
@@ -9616,10 +9685,139 @@ function magazineSourceItems(){
   const items = data.items || {};
   return [].concat(items.promote || [], items.protect || [], items.watch || []);
 }
+function magazineKnownItem(key){
+  return magazineItems.find(row => magazineItemKey(row) === key)
+    || magazineSearchHits.find(row => magazineItemKey(row) === key)
+    || magazineSourceItems().find(row => magazineItemKey(row) === key)
+    || null;
+}
+function magazineItemFromStock(it){
+  const stockid = it.stockid;
+  const department = magazineDepartments.get(Number(stockid)) || it.department_name || '';
+  return {
+    stockid,
+    item_name: it.name || it.item_name || '',
+    department_name: department,
+    retail_price: it.retail_price,
+    suggestion: it.suggestion || 'search',
+    barcodes: it.barcodes || ''
+  };
+}
+async function ensureMagazineThumbs(ids){
+  const need = [...new Set((ids || []).map(Number).filter(Number.isFinite))]
+    .filter(id => !magazineThumbs.has(id) && !magazineThumbMiss.has(id));
+  if(!need.length) return 0;
+  let added = 0;
+  const waiting = [];
+  for(let i = 0; i < need.length; i += 20){
+    const chunk = need.slice(i, i + 20);
+    try{
+      const d = await apiGet('promotions/product-images?ids=' + chunk.join(','));
+      const got = d.images || {};
+      const depts = d.departments || {};
+      const pending = new Set((d.pending || []).map(Number));
+      chunk.forEach(id => {
+        if(depts[id] || depts[String(id)]) magazineDepartments.set(id, depts[id] || depts[String(id)]);
+        const url = got[id] || got[String(id)] || '';
+        if(url){
+          magazineThumbs.set(id, url);
+          magazineThumbMiss.delete(id);
+          magazineThumbWait.delete(id);
+          added++;
+        }else if(pending.has(id)){
+          magazineThumbWait.add(id);
+          waiting.push(id);
+        }else{
+          magazineThumbMiss.add(id);
+          magazineThumbWait.delete(id);
+        }
+      });
+    }catch(e){
+      chunk.forEach(id => magazineThumbMiss.add(id));
+      console.error(e);
+    }
+  }
+  if(waiting.length) scheduleMagazineThumbRetry(waiting);
+  return added;
+}
+function scheduleMagazineThumbRetry(ids){
+  const again = ids.filter(id => (magazineThumbTries.get(id) || 0) < 8);
+  if(!again.length){
+    ids.forEach(id => { magazineThumbWait.delete(id); magazineThumbMiss.add(id); });
+    return;
+  }
+  again.forEach(id => magazineThumbTries.set(id, (magazineThumbTries.get(id) || 0) + 1));
+  setTimeout(() => {
+    again.forEach(id => magazineThumbs.delete(id));
+    ensureMagazineThumbs(again).then(() => {
+      if(!magazineBuilderOpen) return;
+      renderMagazineSearchResults();
+      renderMagazinePicked();
+      if(promotionsDashboard && promotionsDashboard.run) renderPromotionsTablesOnly();
+      drawMagazinePreview();
+    });
+  }, 1500);
+}
+function renderMagazineSearchResults(){
+  const el = document.getElementById('magazineSearchResults');
+  if(!el) return;
+  if(!magazineSearchHits.length){
+    el.innerHTML = '';
+    return;
+  }
+  el.innerHTML = magazineSearchHits.map(item => {
+    const key = magazineItemKey(item);
+    const added = magazineItems.some(row => magazineItemKey(row) === key);
+    return '<div class="magazine-hit" onclick="toggleMagazineItem(' + escapeHtml(JSON.stringify(key)) + ')">'
+      + magazinePicHtml(item.stockid, 'hit')
+      + '<div><div class="magazine-hit-name">' + escapeHtml(item.item_name || '') + '</div>'
+      + '<div class="magazine-hit-meta">' + escapeHtml(item.department_name || 'No department')
+      + ' · £' + promoMoney(item.retail_price)
+      + (item.barcodes ? ' · ' + escapeHtml(item.barcodes) : '')
+      + (added ? ' · Added' : ' · Click to add')
+      + '</div></div></div>';
+  }).join('');
+}
+async function searchMagazineProduct(){
+  const input = document.getElementById('magazineProductSearch');
+  const el = document.getElementById('magazineSearchResults');
+  const q = ((input && input.value) || '').trim();
+  if(!el) return;
+  if(q.length < 2){
+    magazineSearchHits = [];
+    el.innerHTML = '<div class="empty-hint">Type a product name or barcode.</div>';
+    return;
+  }
+  el.innerHTML = '<div class="loading">Searching…</div>';
+  try{
+    const data = await apiGet('stock/info/?q=' + encodeURIComponent(q));
+    const items = data.items || [];
+    magazineSearchHits = items.map(magazineItemFromStock);
+    await ensureMagazineThumbs(magazineSearchHits.map(item => item.stockid));
+    magazineSearchHits = magazineSearchHits.map(item => magazineItemFromStock(item));
+    if(!magazineSearchHits.length){
+      el.innerHTML = '<div class="empty-hint">No matches for that search.</div>';
+      return;
+    }
+    renderMagazineSearchResults();
+  }catch(e){
+    magazineSearchHits = [];
+    el.innerHTML = '<div class="loading" style="color:var(--danger)">Search failed.</div>';
+    console.error(e);
+  }
+}
 function openMagazineBuilder(){
   magazineBuilderOpen = true;
   const box = document.getElementById('magazineBuilder');
   if(box) box.style.display = '';
+  const search = document.getElementById('magazineProductSearch');
+  if(search && !search.dataset.bound){
+    search.dataset.bound = '1';
+    search.addEventListener('input', () => {
+      clearTimeout(magazineSearchTimer);
+      magazineSearchTimer = setTimeout(searchMagazineProduct, 300);
+    });
+  }
   setMagazineTemplate(magazineTemplate || 'cover');
   renderPromotions();
 }
@@ -9637,28 +9835,31 @@ function setMagazineTemplate(key){
   drawMagazinePreview();
 }
 function toggleMagazineItem(key){
-  const item = magazineSourceItems().find(row => magazineItemKey(row) === key);
+  const item = magazineKnownItem(key);
   if(!item) return;
   const index = magazineItems.findIndex(row => magazineItemKey(row) === key);
   if(index >= 0) magazineItems.splice(index, 1);
   else if(magazineItems.length < 12) magazineItems.push(item);
   else toast('A magazine can hold up to 12 items');
   renderMagazinePicked();
+  renderMagazineSearchResults();
   drawMagazinePreview();
 }
 function renderMagazinePicked(){
   const el = document.getElementById('magazinePicked');
   if(!el) return;
   if(!magazineItems.length){
-    el.textContent = 'No items added yet. Click a row in the analysis tables.';
+    el.textContent = 'No items added yet. Search a product, or click a row in the analysis tables.';
     return;
   }
-  el.innerHTML = magazineItems.map(item => escapeHtml(item.item_name || '') + ' · £' + promoMoney(item.retail_price)).join('<br>');
+  el.innerHTML = magazineItems.map(item => '<div class="magazine-picked-row">'
+    + magazinePicHtml(item.stockid, 'row')
+    + '<div>' + escapeHtml(item.item_name || '') + ' · £' + promoMoney(item.retail_price) + '</div></div>').join('');
 }
 function magazineLimit(){
-  if(magazineTemplate === 'cover') return 6;
-  if(magazineTemplate === 'department') return 8;
-  return 12;
+  if(magazineTemplate === 'cover') return 4;
+  if(magazineTemplate === 'department') return 6;
+  return 6;
 }
 function magazineDrawItems(){
   let items = magazineItems.slice();
@@ -9668,61 +9869,196 @@ function magazineDrawItems(){
   }
   return items.slice(0, magazineLimit());
 }
-function drawMagazinePreview(){
-  const canvas = document.getElementById('magazinePreview');
-  if(!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const items = magazineDrawItems();
-  ctx.fillStyle = '#132f4d';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#1fa855';
-  ctx.fillRect(0, 0, canvas.width, 88);
+function loadMagazineImage(src){
+  return new Promise(resolve => {
+    if(!src){ resolve(null); return; }
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+async function loadMagazineCover(){
+  if(magazineCoverImg) return magazineCoverImg;
+  const paths = ['../wholesale-flyer-cover.jpg', '/wholesale-flyer-cover.jpg', 'wholesale-flyer-cover.jpg'];
+  for(const path of paths){
+    const img = await loadMagazineImage(path);
+    if(img){
+      magazineCoverImg = img;
+      return img;
+    }
+  }
+  return null;
+}
+function drawMagazineWaves(ctx, w, h){
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 28px Arial';
-  ctx.fillText('Hallan Cash & Carry', 24, 40);
-  ctx.font = '700 18px Arial';
-  ctx.fillText(magazineTemplate === 'department'
-    ? ((items[0] && items[0].department_name) || 'Department special')
-    : 'Weekly promotional magazine', 24, 68);
-  ctx.fillStyle = '#f3d27a';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#162e4e';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w, 0);
+  ctx.lineTo(w, 78);
+  ctx.quadraticCurveTo(w * 0.72, 128, w * 0.42, 86);
+  ctx.quadraticCurveTo(w * 0.18, 48, 0, 92);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#c79d11';
+  ctx.beginPath();
+  ctx.moveTo(0, 78);
+  ctx.quadraticCurveTo(w * 0.22, 118, w * 0.48, 78);
+  ctx.quadraticCurveTo(w * 0.74, 42, w, 96);
+  ctx.lineTo(w, 118);
+  ctx.quadraticCurveTo(w * 0.7, 72, w * 0.46, 108);
+  ctx.quadraticCurveTo(w * 0.2, 142, 0, 104);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#162e4e';
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  ctx.lineTo(w, h);
+  ctx.lineTo(w, h - 78);
+  ctx.quadraticCurveTo(w * 0.7, h - 128, w * 0.4, h - 86);
+  ctx.quadraticCurveTo(w * 0.16, h - 48, 0, h - 92);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#c79d11';
+  ctx.beginPath();
+  ctx.moveTo(0, h - 78);
+  ctx.quadraticCurveTo(w * 0.24, h - 118, w * 0.5, h - 78);
+  ctx.quadraticCurveTo(w * 0.76, h - 42, w, h - 96);
+  ctx.lineTo(w, h - 118);
+  ctx.quadraticCurveTo(w * 0.72, h - 72, w * 0.48, h - 108);
+  ctx.quadraticCurveTo(w * 0.22, h - 142, 0, h - 104);
+  ctx.closePath();
+  ctx.fill();
+}
+function drawMagazineNoImage(ctx, x, y, size){
+  ctx.fillStyle = '#fff6e8';
+  ctx.fillRect(x, y, size, size);
+  ctx.strokeStyle = '#c9993e';
+  ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+  ctx.fillStyle = '#162e4e';
   ctx.font = '700 16px Arial';
-  ctx.fillText(magazineTemplate === 'grid' ? 'This week\'s offers' : 'In store this week', 24, 118);
-  if(!items.length){
-    ctx.fillStyle = '#d6deea';
-    ctx.font = '16px Arial';
-    ctx.fillText('Add analysis items to build this magazine.', 24, 160);
+  ctx.textAlign = 'center';
+  ctx.fillText('No image', x + size / 2, y + size / 2 + 6);
+  ctx.textAlign = 'left';
+}
+function drawMagazinePhoto(ctx, img, x, y, size){
+  if(!img){
+    drawMagazineNoImage(ctx, x, y, size);
     return;
   }
-  if(magazineTemplate === 'grid'){
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, size, size);
+  const scale = Math.min(size / img.width, size / img.height);
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  ctx.drawImage(img, x + (size - dw) / 2, y + (size - dh) / 2, dw, dh);
+}
+async function drawMagazinePreview(){
+  const canvas = document.getElementById('magazinePreview');
+  if(!canvas) return;
+  const token = ++magazineDrawToken;
+  const ctx = canvas.getContext('2d');
+  const items = magazineDrawItems();
+  const ids = items.map(item => Number(item.stockid)).filter(Number.isFinite);
+  await ensureMagazineThumbs(ids);
+  const photos = {};
+  for(const item of items){
+    const id = Number(item.stockid);
+    photos[id] = await loadMagazineImage(magazineThumbs.get(id) || '');
+  }
+  const cover = await loadMagazineCover();
+  if(token !== magazineDrawToken) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  if(magazineTemplate === 'cover' && cover && !items.length){
+    ctx.drawImage(cover, 0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.font = '700 30px Arial';
+    ctx.fillStyle = '#162e4e';
+    ctx.fillText('Weekly promotional magazine', w / 2, 748);
+    ctx.font = '700 22px Arial';
+    ctx.fillStyle = '#c79d11';
+    ctx.fillText('In store this week', w / 2, 786);
+    ctx.font = '20px Arial';
+    ctx.fillStyle = '#162e4e';
+    ctx.fillText('Search a product or add analysis items.', w / 2, 860);
+    ctx.textAlign = 'left';
+    return;
+  }
+  if(magazineTemplate === 'cover' && cover){
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(cover, 0, 0, cover.width, cover.height * 0.42, 0, 0, w, 430);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 400, w, h - 400);
+    drawMagazineWaves(ctx, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 150, w, 280);
+    ctx.drawImage(cover, 0, cover.height * 0.18, cover.width, cover.height * 0.28, 90, 150, w - 180, 250);
+  }else{
+    drawMagazineWaves(ctx, w, h);
+  }
+  ctx.textAlign = 'center';
+  ctx.font = '700 32px Arial';
+  ctx.fillStyle = '#162e4e';
+  ctx.fillText(magazineTemplate === 'cover' ? 'Weekly promotional magazine' : 'Hallan Cash & Carry', w / 2, magazineTemplate === 'cover' && cover ? 430 : 168);
+  ctx.font = '700 22px Arial';
+  ctx.fillStyle = '#c79d11';
+  ctx.fillText(magazineTemplate === 'department'
+    ? ((items[0] && items[0].department_name) || 'Department special')
+    : (magazineTemplate === 'grid' ? 'This week\'s offers' : 'In store this week'), w / 2, magazineTemplate === 'cover' && cover ? 464 : 204);
+  ctx.textAlign = 'left';
+  if(!items.length){
+    ctx.fillStyle = '#162e4e';
+    ctx.font = '22px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Search a product or add analysis items.', w / 2, 280);
+    ctx.textAlign = 'left';
+    return;
+  }
+  const startY = magazineTemplate === 'cover' && cover ? 500 : 236;
+  if(magazineTemplate === 'grid' || magazineTemplate === 'cover'){
     items.forEach((item, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      const x = 24 + col * 250;
-      const y = 140 + row * 90;
-      ctx.fillStyle = '#1b3d63';
-      ctx.fillRect(x, y, 236, 78);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 14px Arial';
-      wrapMagazineText(ctx, item.item_name || '', x + 10, y + 24, 216, 16);
-      ctx.fillStyle = '#f3d27a';
-      ctx.font = '700 16px Arial';
-      ctx.fillText('£' + promoMoney(item.retail_price), x + 10, y + 66);
+      const x = 46 + col * 384;
+      const y = startY + row * 230;
+      ctx.fillStyle = '#fff6e8';
+      ctx.fillRect(x, y, 364, 216);
+      ctx.strokeStyle = '#c9993e';
+      ctx.strokeRect(x + 0.5, y + 0.5, 363, 215);
+      drawMagazinePhoto(ctx, photos[Number(item.stockid)], x + 112, y + 10, 140);
+      ctx.fillStyle = '#162e4e';
+      ctx.font = '700 17px Arial';
+      ctx.textAlign = 'center';
+      wrapMagazineText(ctx, item.item_name || '', x + 182, y + 170, 330, 18);
+      ctx.fillStyle = '#c79d11';
+      ctx.font = '700 22px Arial';
+      ctx.fillText('£' + promoMoney(item.retail_price), x + 182, y + 206);
+      ctx.textAlign = 'left';
     });
     return;
   }
   items.forEach((item, i) => {
-    const y = 140 + i * 78;
-    ctx.fillStyle = '#1b3d63';
-    ctx.fillRect(24, y, 492, 68);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 16px Arial';
-    wrapMagazineText(ctx, item.item_name || '', 36, y + 26, 340, 18);
-    ctx.fillStyle = '#c9d6e8';
-    ctx.font = '13px Arial';
-    ctx.fillText(item.department_name || '', 36, y + 54);
-    ctx.fillStyle = '#f3d27a';
-    ctx.font = '700 20px Arial';
-    ctx.fillText('£' + promoMoney(item.retail_price), 400, y + 42);
+    const y = startY + i * 132;
+    ctx.fillStyle = '#fff6e8';
+    ctx.fillRect(46, y, 748, 120);
+    drawMagazinePhoto(ctx, photos[Number(item.stockid)], 58, y + 10, 100);
+    ctx.fillStyle = '#162e4e';
+    ctx.font = '700 22px Arial';
+    wrapMagazineText(ctx, item.item_name || '', 176, y + 46, 430, 26);
+    ctx.strokeStyle = '#c9993e';
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    ctx.moveTo(176, y + 82);
+    ctx.lineTo(620, y + 82);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#c79d11';
+    ctx.font = '700 28px Arial';
+    ctx.fillText('£' + promoMoney(item.retail_price), 640, y + 74);
   });
 }
 function wrapMagazineText(ctx, text, x, y, maxWidth, lineHeight){
@@ -9741,12 +10077,12 @@ function wrapMagazineText(ctx, text, x, y, maxWidth, lineHeight){
   });
   if(line) ctx.fillText(line, x, top);
 }
-function downloadMagazineImage(){
-  drawMagazinePreview();
+async function downloadMagazineImage(){
+  await drawMagazinePreview();
   const canvas = document.getElementById('magazinePreview');
   if(!canvas) return;
   if(!magazineItems.length){
-    toast('Add analysis items before downloading');
+    toast('Add a product before downloading');
     return;
   }
   const link = document.createElement('a');
@@ -9757,10 +10093,10 @@ function downloadMagazineImage(){
 async function saveMagazine(){
   const status = document.getElementById('magazineStatus');
   if(!magazineItems.length){
-    toast('Add analysis items before saving');
+    toast('Add a product before saving');
     return;
   }
-  drawMagazinePreview();
+  await drawMagazinePreview();
   const canvas = document.getElementById('magazinePreview');
   try{
     const saved = await apiPost('promotions/magazines', {
