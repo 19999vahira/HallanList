@@ -2879,12 +2879,10 @@ if ('serviceWorker' in navigator) {
         </div>
       </div>
       <div id="retailBlockDeptReleasePanel" style="display:none;margin-bottom:16px;">
-        <p style="margin:0 0 10px;">Choose a department to release. Every blocked item in this list for that department will be released.</p>
-        <label>Department
-          <select id="retailBlockDeptReleaseSelect" style="margin-left:6px;min-width:220px;"></select>
-        </label>
+        <p style="margin:0 0 10px;">Choose one or more departments to release. Every blocked item in this list for the ticked departments will be released. Departments stay in the same order as this list.</p>
+        <div id="retailBlockDeptReleaseList" style="max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 10px;"></div>
         <div style="margin-top:14px;">
-          <button class="btn-amber" onclick="releaseRetailBlockDepartment()">Release department</button>
+          <button class="btn-amber" onclick="releaseRetailBlockDepartment()">Release departments</button>
         </div>
       </div>
       <div id="retailBlockNewRangePanel" style="display:none;margin-bottom:16px;">
@@ -27900,14 +27898,14 @@ function startRetailBlockNewRange(){
 }
 function retailBlockBlockedDepartments(){
   const items = (retailBlockSaved && retailBlockSaved.items) || [];
-  const seen = new Map();
+  const blockedLabels = new Set();
   items.forEach(item => {
     if(String(item.blocked || '').toUpperCase() !== 'Y') return;
-    const raw = String(item.department || '').trim();
-    const label = retailBlockDepartmentLabel(raw);
-    if(!seen.has(label)) seen.set(label, raw);
+    blockedLabels.add(retailBlockDepartmentLabel(item.department));
   });
-  return [...seen.entries()].map(([label, raw]) => ({ label, raw }));
+  return retailBlockGroupByDepartment(items)
+    .filter(group => blockedLabels.has(group.department))
+    .map(group => ({ label: group.department, raw: group.raw }));
 }
 function startRetailBlockReleaseDepartment(){
   if(!retailBlockSaved || !retailBlockSaved.set) return;
@@ -27919,14 +27917,13 @@ function startRetailBlockReleaseDepartment(){
   const rangePanel = document.getElementById('retailBlockNewRangePanel');
   if(rangePanel) rangePanel.style.display = 'none';
   const panel = document.getElementById('retailBlockDeptReleasePanel');
-  const select = document.getElementById('retailBlockDeptReleaseSelect');
-  select.innerHTML = '';
-  departments.forEach(dept => {
-    const option = document.createElement('option');
-    option.value = dept.raw;
-    option.textContent = dept.label;
-    select.appendChild(option);
-  });
+  const list = document.getElementById('retailBlockDeptReleaseList');
+  list.innerHTML = departments.map(dept =>
+    '<label style="display:flex;align-items:center;gap:8px;margin:6px 0;">'
+    + '<input type="checkbox" class="retail-block-dept-release" value="' + escapeHtml(dept.raw) + '">'
+    + '<span>' + escapeHtml(dept.label) + '</span>'
+    + '</label>'
+  ).join('');
   panel.style.display = panel.style.display === 'none' ? '' : 'none';
 }
 function confirmRetailBlockSavedRange(){
@@ -28041,16 +28038,20 @@ async function releaseRetailBlockSet(){
 }
 async function releaseRetailBlockDepartment(){
   if(!retailBlockSaved || !retailBlockSaved.set) return;
-  const select = document.getElementById('retailBlockDeptReleaseSelect');
-  const department = select ? String(select.value || '') : '';
-  const label = retailBlockDepartmentLabel(department);
-  if(!confirm('Release by department? Every blocked item in ' + label + ' will be released.')) return;
+  const chosen = [...document.querySelectorAll('.retail-block-dept-release:checked')].map(el => String(el.value || ''));
+  if(!chosen.length){
+    toast('Select the departments to release.');
+    return;
+  }
+  const labels = chosen.map(department => retailBlockDepartmentLabel(department));
+  const labelText = labels.join(', ');
+  if(!confirm('Release by department? Every blocked item in ' + labelText + ' will be released.')) return;
   try{
-    const saved = await apiPost('retail/block-sets/' + retailBlockSaved.set.set_id + '/release', { department });
-    toast(label + ' is released');
+    const saved = await apiPost('retail/block-sets/' + retailBlockSaved.set.set_id + '/release', { departments: chosen });
+    toast(labels.length === 1 ? labels[0] + ' is released' : labels.length + ' departments are released');
     renderRetailBlockSaved(saved);
   }catch(e){
-    toast(e.message || 'Could not release that department');
+    toast(e.message || 'Could not release those departments');
     console.error(e);
   }
 }
