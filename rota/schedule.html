@@ -96,6 +96,11 @@ if ('serviceWorker' in navigator) {
   table.schedule td.daycell.drop-target{outline:2px dashed var(--nav-blue);outline-offset:-2px;background:#EAF4FD;}
   .chip.shift-chip{cursor:grab;}
   .chip.shift-chip.dragging{opacity:.35;cursor:grabbing;}
+  .chip.shift-chip.selected, .chip.timeoff-chip.selected{outline:2px solid #1B2733;outline-offset:1px;}
+  body.select-mode .chip.shift-chip, body.select-mode .chip.timeoff-chip{cursor:pointer;}
+  .btn-danger{background:#B42318;color:#fff;border-color:#B42318;font-weight:600;}
+  .btn-danger:hover{background:#912018;border-color:#912018;}
+  .btn-danger:disabled{background:#B42318;border-color:#B42318;}
   .daycell-stack{display:flex;flex-direction:column;gap:4px;}
   .chip{border-radius:5px;padding:6px 8px;font-size:11.5px;line-height:1.35;cursor:pointer;font-weight:600;}
   .chip .t{font-weight:800;}
@@ -303,6 +308,8 @@ if ('serviceWorker' in navigator) {
 
     <div class="spacer"></div>
     <button class="btn" id="timeoff-btn">+ Time Off</button>
+    <button class="btn" id="select-mode-btn" title="Select several shifts or days off, then delete them together">Select</button>
+    <button class="btn btn-danger" id="delete-selected-btn" disabled>Delete selected</button>
     <button class="btn" id="bulkcopy-btn">📋 Copy shifts</button>
     <button class="btn" id="download-btn">⬇ Download</button>
   </div>
@@ -1135,6 +1142,30 @@ if ('serviceWorker' in navigator) {
   function shiftsFor(employeeId, dateStr){
     return (state.shifts[employeeId] || {})[dateStr] || [];
   }
+  function shiftTypeNameKey(st){
+    return String(st && st.name || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  function isCombinedShopWarehouse(st){
+    const name = shiftTypeNameKey(st);
+    return name.includes('shop floor') && name.includes('warehouse');
+  }
+  function isWarehouseOnlyType(st){
+    const name = shiftTypeNameKey(st);
+    return name.includes('warehouse') && !name.includes('shop floor');
+  }
+  function warehouseFilterOn(){
+    return state.shiftTypes.some(st => isWarehouseOnlyType(st) && !hiddenShiftTypeIds.has(st.id));
+  }
+  // Shop Floor view hides Shop Floor / Warehouse. Warehouse view shows those
+  // combined shifts even when the combined type itself is unchecked.
+  function shiftTypeShown(shiftTypeId){
+    if (!hiddenShiftTypeIds.has(shiftTypeId)) return true;
+    const st = shiftTypeById(shiftTypeId);
+    return !!(st && isCombinedShopWarehouse(st) && warehouseFilterOn());
+  }
+  function visibleShiftsFor(employeeId, dateStr){
+    return shiftsFor(employeeId, dateStr).filter(s => shiftTypeShown(s.shiftTypeId));
+  }
 
   /* =================================================================
      ACCESS SCOPE — display only. The API has already limited this
@@ -1339,7 +1370,7 @@ if ('serviceWorker' in navigator) {
       if (!inScope(emp.department)) return false;
       if (emp.hidden) return false;
       if (hiddenEmployeeIds.has(emp.id)) return false;
-      if (hiddenShiftTypeIds.size && !emp.shiftTypeIds.some(id => !hiddenShiftTypeIds.has(id))) return false;
+      if (hiddenShiftTypeIds.size && !emp.shiftTypeIds.some(id => shiftTypeShown(id))) return false;
       return true;
     }).sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -1356,6 +1387,52 @@ if ('serviceWorker' in navigator) {
 
   let clipboardShift = null;
   let bulkClipboard = []; // [{ empId, dayOffset, shiftData }] — from the bulk "Copy shifts" modal
+  let selectMode = false;
+  let selectedItems = new Set();
+  function shiftSelectKey(empId, dateStr, shiftId){ return `shift:${empId}:${dateStr}:${shiftId}`; }
+  function updateSelectToolbar(){
+    const selectBtn = document.getElementById('select-mode-btn');
+    const deleteBtn = document.getElementById('delete-selected-btn');
+    selectBtn.textContent = selectMode ? 'Done' : 'Select';
+    selectBtn.classList.toggle('btn-primary', selectMode);
+    deleteBtn.disabled = !selectMode || selectedItems.size === 0;
+    deleteBtn.textContent = selectedItems.size ? `Delete selected (${selectedItems.size})` : 'Delete selected';
+    document.body.classList.toggle('select-mode', selectMode);
+  }
+  function setSelectMode(on){
+    selectMode = !!on;
+    if (!selectMode) selectedItems.clear();
+    updateSelectToolbar();
+    renderSchedule();
+  }
+  function toggleSelectedItem(key){
+    if (selectedItems.has(key)) selectedItems.delete(key);
+    else selectedItems.add(key);
+    updateSelectToolbar();
+    renderSchedule();
+  }
+  function deleteSelectedItems(){
+    if (!selectMode || !selectedItems.size) return;
+    const count = selectedItems.size;
+    if (!confirm(`Delete ${count} selected item${count === 1 ? '' : 's'}?`)) return;
+    selectedItems.forEach(key => {
+      if (key.startsWith('off:')) {
+        const offId = key.slice(4);
+        state.timeOff = state.timeOff.filter(t => t.id !== offId);
+        return;
+      }
+      const parts = key.split(':');
+      const empId = parts[1], dateStr = parts[2], shiftId = parts.slice(3).join(':');
+      const list = (state.shifts[empId] || {})[dateStr];
+      if (!list) return;
+      state.shifts[empId][dateStr] = list.filter(s => s.id !== shiftId);
+      if (!state.shifts[empId][dateStr].length) delete state.shifts[empId][dateStr];
+    });
+    selectedItems.clear();
+    saveState();
+    updateSelectToolbar();
+    renderSchedule();
+  }
 
   function renderSchedule(){
     document.getElementById('week-label').textContent = weekLabelText();
@@ -1370,10 +1447,10 @@ if ('serviceWorker' in navigator) {
 
       const cellsHtml = dateStrs.map(dateStr => {
         const offs = timeOffsFor(emp.id, dateStr);
-        const shifts = shiftsFor(emp.id, dateStr);
+        const shifts = visibleShiftsFor(emp.id, dateStr);
 
         const offChipsHtml = offs.map(off => `
-          <div class="chip timeoff-chip" data-timeoff-id="${off.id}" style="background:${offTypeOf(off) === 'annual' ? 'var(--annual-bg)' : 'var(--timeoff-bg)'};color:${offTypeOf(off) === 'annual' ? 'var(--annual-fg)' : 'var(--timeoff-fg)'};">
+          <div class="chip timeoff-chip${selectedItems.has('off:' + off.id) ? ' selected' : ''}" data-timeoff-id="${off.id}" style="background:${offTypeOf(off) === 'annual' ? 'var(--annual-bg)' : 'var(--timeoff-bg)'};color:${offTypeOf(off) === 'annual' ? 'var(--annual-fg)' : 'var(--timeoff-fg)'};">
             <div class="t">${offLabel(off)}</div><div class="l">${escapeHtml(off.reason || '')}</div>
           </div>`).join('');
 
@@ -1384,7 +1461,8 @@ if ('serviceWorker' in navigator) {
           totalMins += mins;
           const hrsNote = ` · ${fmtWorkHrs(mins)}`;
           const breakNote = s.breakMins ? ` · break ${s.breakMins}min` : '';
-          return `<div class="chip shift-chip" draggable="true" data-shift-id="${s.id}" data-emp="${emp.id}" data-date="${dateStr}" style="background:${cc.bg};color:${cc.fg};">
+          const selected = selectedItems.has(shiftSelectKey(emp.id, dateStr, s.id)) ? ' selected' : '';
+          return `<div class="chip shift-chip${selected}" draggable="${selectMode ? 'false' : 'true'}" data-shift-id="${s.id}" data-emp="${emp.id}" data-date="${dateStr}" style="background:${cc.bg};color:${cc.fg};">
             <div class="t">${fmtTime12(s.start)}–${fmtTime12(s.end)}</div><div class="l">${escapeHtml(st.name)}${hrsNote}${breakNote}</div>
           </div>`;
         }).join('');
@@ -1418,7 +1496,7 @@ if ('serviceWorker' in navigator) {
       let mins = 0;
       visibleEmployees().forEach(emp => {
         if (timeOffsFor(emp.id, dateStr).length) return;
-        shiftsFor(emp.id, dateStr).forEach(s => { mins += hoursMinusBreak(s.start, s.end, s.breakMins); });
+        visibleShiftsFor(emp.id, dateStr).forEach(s => { mins += hoursMinusBreak(s.start, s.end, s.breakMins); });
       });
       const td = document.createElement('td');
       td.textContent = mins ? fmtMins(mins) : '—';
@@ -1441,6 +1519,11 @@ if ('serviceWorker' in navigator) {
 
       if (shiftChip) {
         const empId = shiftChip.dataset.emp, dateStr = shiftChip.dataset.date, shiftId = shiftChip.dataset.shiftId;
+
+        if (selectMode) {
+          toggleSelectedItem(shiftSelectKey(empId, dateStr, shiftId));
+          return;
+        }
 
         // Ctrl/Cmd+click on a shift chip = copy just that one shift
         if (e.ctrlKey || e.metaKey) {
@@ -1468,7 +1551,14 @@ if ('serviceWorker' in navigator) {
         return;
       }
 
-      if (offChip) { openTimeOffModal(offChip.dataset.timeoffId); return; }
+      if (offChip) {
+        if (selectMode) {
+          toggleSelectedItem('off:' + offChip.dataset.timeoffId);
+          return;
+        }
+        openTimeOffModal(offChip.dataset.timeoffId);
+        return;
+      }
 
       // Clicked empty space in a cell (not a chip, not an add button) —
       // if something's on the clipboard, paste it here.
@@ -1499,7 +1589,7 @@ if ('serviceWorker' in navigator) {
 
     body.addEventListener('dragstart', (e) => {
       const chip = e.target.closest('.shift-chip');
-      if (!chip) { e.preventDefault(); return; }
+      if (!chip || selectMode) { e.preventDefault(); return; }
       // Starting a drag cancels any pending click-to-paste, so the two
       // gestures never end up fighting over the same clipboard.
       clipboardShift = null;
@@ -1633,6 +1723,11 @@ if ('serviceWorker' in navigator) {
   document.getElementById('next-week').addEventListener('click', () => { currentWeekStart = addDays(currentWeekStart, 7); renderSchedule(); });
   document.getElementById('today-btn').addEventListener('click', () => { currentWeekStart = getMonday(new Date()); renderSchedule(); });
   document.getElementById('undo-btn').addEventListener('click', undoLastChange);
+  document.getElementById('select-mode-btn').addEventListener('click', () => setSelectMode(!selectMode));
+  document.getElementById('delete-selected-btn').addEventListener('click', deleteSelectedItems);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && selectMode) setSelectMode(false);
+  });
   document.getElementById('jump-date').addEventListener('change', (e) => {
     if (!e.target.value) return;
     currentWeekStart = getMonday(fromDateStr(e.target.value));
@@ -1663,7 +1758,7 @@ if ('serviceWorker' in navigator) {
           if (offTypeOf(off) === 'annual') return; // annual off is personal to that week — never copied
           items.push({ empId: emp.id, empName: emp.name, dayOffset, kind: 'timeoff', timeOffData: { reason: off.reason || '' } });
         });
-        shiftsFor(emp.id, dateStr).forEach(s => {
+        visibleShiftsFor(emp.id, dateStr).forEach(s => {
           const { id, ...shiftData } = s; // strip id so pasting creates a fresh shift, never edits the source
           items.push({ empId: emp.id, empName: emp.name, dayOffset, kind: 'shift', shiftData });
         });
@@ -1940,7 +2035,7 @@ if ('serviceWorker' in navigator) {
         offs.forEach(off => {
           rows.push([emp.name, emp.department, dateStr, dayName, offTypeOf(off) === 'annual' ? 'Annual Off' : 'Week Off', '', '', '', ...(includeHours ? [off.reason || ''] : [])]);
         });
-        shiftsFor(emp.id, dateStr).forEach(s => {
+        (onlyFiltered ? visibleShiftsFor(emp.id, dateStr) : shiftsFor(emp.id, dateStr)).forEach(s => {
           const st = shiftTypeById(s.shiftTypeId);
           const mins = hoursMinusBreak(s.start, s.end, s.breakMins);
           rows.push([emp.name, emp.department, dateStr, dayName, st ? st.name : 'Unassigned', s.start, s.end, s.breakMins || 0, ...(includeHours ? [fmtMins(mins)] : [])]);
@@ -2003,7 +2098,7 @@ if ('serviceWorker' in navigator) {
       const dayCells = dateStrs.map(dateStr => {
         const entries = [];
         const offs = timeOffsFor(emp.id, dateStr);
-        const shifts = shiftsFor(emp.id, dateStr);
+        const shifts = onlyFiltered ? visibleShiftsFor(emp.id, dateStr) : shiftsFor(emp.id, dateStr);
         offs.forEach(off => {
           entries.push({ bg: offTypeOf(off) === 'annual' ? ANNUAL_CHIP_BG : TIMEOFF_CHIP_BG, fg: '#ffffff', title: 'All day', subtitle: `${offLabel(off)}${off.reason ? ' — ' + off.reason : ''}` });
         });
@@ -2035,7 +2130,7 @@ if ('serviceWorker' in navigator) {
         let mins = 0, headcount = 0;
         emps.forEach(emp => {
           if (timeOffsFor(emp.id, dateStr).length) return;
-          const dayShifts = shiftsFor(emp.id, dateStr);
+          const dayShifts = onlyFiltered ? visibleShiftsFor(emp.id, dateStr) : shiftsFor(emp.id, dateStr);
           if (dayShifts.length) headcount++;
           dayShifts.forEach(s => { mins += hoursMinusBreak(s.start, s.end, s.breakMins); });
         });
