@@ -220,6 +220,11 @@ if ('serviceWorker' in navigator) {
   table.gi-table input[type="date"]{
     font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;
   }
+  table.gi-table input.gi-received, table.gi-table input.gi-pallets{
+    font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;
+  }
+  table.gi-table input.gi-received{min-width:120px;}
+  table.gi-table input.gi-pallets{width:72px;}
   button.gi-redcard.gi-done{background:#d8f3df;border-color:#8fcea0;color:#145c32;}
   button.gi-redcard.gi-done:hover{background:#c6ebcf;border-color:#6fbf86;}
   h2.gi-supplier-total{cursor:pointer;display:inline-block;text-decoration:underline;text-underline-offset:3px;}
@@ -1981,7 +1986,7 @@ if ('serviceWorker' in navigator) {
     <div class="hero">
       <div class="eyebrow">Goods In</div>
       <h2>Orders placed</h2>
-      <p>Supplier, when it was ordered, who placed it, and when it is expected. Expected on can be filled in later.</p>
+      <p>Supplier, when it was ordered, who placed it, and when it is expected. Expected on, received by, and number of pallets can be filled in later.</p>
     </div>
     <div class="gi-filters">
       <button type="button" class="gi-new" onclick="openGoodsInNewOrder()">+ New order details</button>
@@ -8776,22 +8781,28 @@ async function loadGoodsInOrdersPlaced(){
     wrap.className = 'gi-table-wrap';
     const table = document.createElement('table');
     table.className = 'gi-table';
-    table.innerHTML = '<thead><tr><th>Supplier</th><th>Ordered</th><th>Person</th><th>Expected on</th><th>Start scanning</th><th></th></tr></thead>';
+    table.innerHTML = '<thead><tr><th>Supplier</th><th>Ordered</th><th>Person</th><th>Expected on</th><th>Received by</th><th>Number of pallets</th><th>Start scanning</th><th></th></tr></thead>';
     const tbody = document.createElement('tbody');
     orders.forEach(row => {
       const id = Number(row.order_id);
       if(!id) return;
       const tr = document.createElement('tr');
       const expected = /^\d{4}-\d{2}-\d{2}$/.test(String(row.expected_on || '')) ? String(row.expected_on) : '';
+      const received = String(row.received_by || '').trim();
+      const pallets = row.pallet_count == null || row.pallet_count === '' ? '' : String(row.pallet_count);
       const scanning = String(row.start_scanning || '').trim().toUpperCase() === 'Y';
       tr.innerHTML =
         '<td>' + escapeHtml(row.supplier_name || '—') + '</td>' +
         '<td>' + escapeHtml(giFormatOrdered(row.ordered_at)) + '</td>' +
         '<td>' + escapeHtml(row.ordered_by || '—') + '</td>' +
         '<td><input type="date" class="gi-expected" aria-label="Expected on" value="' + expected + '"></td>' +
+        '<td><input type="text" class="gi-received" aria-label="Received by" maxlength="200" autocomplete="off" value="' + escapeHtml(received) + '"></td>' +
+        '<td><input type="number" class="gi-pallets" aria-label="Number of pallets" min="0" step="1" value="' + escapeHtml(pallets) + '"></td>' +
         '<td><label class="gi-yes"><input type="checkbox" class="gi-scan"' + (scanning ? ' checked' : '') + '><span>Yes</span></label></td>' +
         '<td></td>';
       tr.querySelector('.gi-expected').addEventListener('change', (e) => saveGoodsInExpected(id, e.target.value, e.target));
+      tr.querySelector('.gi-received').addEventListener('change', (e) => saveGoodsInReceived(id, e.target.value, e.target));
+      tr.querySelector('.gi-pallets').addEventListener('change', (e) => saveGoodsInPallets(id, e.target.value, e.target));
       tr.querySelector('.gi-scan').addEventListener('change', (e) => saveGoodsInScanning(id, e.target.checked, e.target));
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -8832,6 +8843,33 @@ async function saveGoodsInExpected(id, value, input){
   }catch(e){
     input.disabled = false;
     if(!e.silent) toast(e.message || 'Could not save the expected date');
+  }
+}
+async function saveGoodsInReceived(id, value, input){
+  input.disabled = true;
+  try{
+    await apiPut('goodsin/placed-orders/' + encodeURIComponent(id) + '/received', { received_by: String(value || '').trim() || null });
+    toast(String(value || '').trim() ? 'Received by saved' : 'Received by cleared');
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not save received by');
+  }finally{
+    input.disabled = false;
+  }
+}
+async function saveGoodsInPallets(id, value, input){
+  const raw = String(value || '').trim();
+  if(raw && !/^\d+$/.test(raw)){
+    toast('Enter a whole number of pallets.');
+    return;
+  }
+  input.disabled = true;
+  try{
+    await apiPut('goodsin/placed-orders/' + encodeURIComponent(id) + '/pallets', { pallet_count: raw === '' ? null : Number(raw) });
+    toast(raw === '' ? 'Number of pallets cleared' : 'Number of pallets saved');
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not save the number of pallets');
+  }finally{
+    input.disabled = false;
   }
 }
 function openListType(type){
