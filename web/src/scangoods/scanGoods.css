@@ -153,6 +153,19 @@
 .sg-tile-new { background: linear-gradient(160deg, #e10600, #9f1239); }
 .sg-tile-open { background: linear-gradient(160deg, #1d6fe8, #123a8a); }
 
+.sg-ready {
+  width: min(920px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sg-ready h2 {
+  margin: 8px 0 0;
+  font-size: 22px;
+  color: #12203c;
+}
+
 .sg-topbar,
 .sg-who {
   width: min(920px, 100%);

@@ -99,6 +99,7 @@ export default function ScanGoodsApp() {
   const [loginError, setLoginError] = useState('');
   const [sessions, setSessions] = useState([]);
   const [openCount, setOpenCount] = useState(null);
+  const [readyOrders, setReadyOrders] = useState([]);
   const [supplierQuery, setSupplierQuery] = useState('');
   const [suppliers, setSuppliers] = useState([]);
   const [chosenSupplier, setChosenSupplier] = useState(null);
@@ -207,6 +208,9 @@ export default function ScanGoodsApp() {
     call('sessions').then((data) => {
       setOpenCount((data.sessions || []).length);
     }).catch(() => setOpenCount(null));
+    call('ready-orders').then((data) => {
+      setReadyOrders(data.orders || []);
+    }).catch(() => setReadyOrders([]));
   }, [token, screen]);
 
   useEffect(() => {
@@ -311,6 +315,20 @@ export default function ScanGoodsApp() {
       setSupplierQuery('');
       setDamageMode(false);
       navigate('/scangoods/session/' + created.session_id);
+    } catch (err) {
+      if (!err.auth) setLoginError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openReadyOrder(orderId) {
+    setBusy(true);
+    setLoginError('');
+    try {
+      const opened = await call('ready-orders/' + orderId + '/open', { method: 'POST', body: {} });
+      setDamageMode(false);
+      navigate('/scangoods/session/' + opened.session_id);
     } catch (err) {
       if (!err.auth) setLoginError(err.message);
     } finally {
@@ -560,6 +578,23 @@ export default function ScanGoodsApp() {
               <span>{openCount == null ? 'Open a scan already in progress' : (openCount === 0 ? 'Nothing in progress' : openCount + ' scan' + (openCount === 1 ? '' : 's') + ' in progress')}</span>
             </button>
           </div>
+          {loginError && <div className="sg-error">{loginError}</div>}
+          {readyOrders.length > 0 && (
+            <div className="sg-ready">
+              <h2>Ready to scan</h2>
+              <div className="sg-list">
+                {readyOrders.map((row) => (
+                  <button className="sg-pick" type="button" key={row.order_id} disabled={busy} onClick={() => openReadyOrder(row.order_id)}>
+                    <span>
+                      <b>{row.supplier_name}</b>
+                      <small>Yes on {showDate(row.scanning_yes_at)}</small>
+                    </span>
+                    <span className="sg-qty">Scan</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
