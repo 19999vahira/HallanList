@@ -251,6 +251,15 @@ if ('serviceWorker' in navigator) {
   table.gi-invoice input[type="number"]{
     width:76px;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;
   }
+  button.gi-eye{
+    display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-left:6px;
+    padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:#1d4b8f;cursor:pointer;vertical-align:middle;
+  }
+  button.gi-eye:hover{border-color:#1d4b8f;background:#f4faff;}
+  button.gi-eye svg{width:15px;height:15px;display:block;}
+  .gi-other-table{width:100%;border-collapse:collapse;margin:0 0 12px;}
+  .gi-other-table th,.gi-other-table td{padding:7px 8px;border-top:1px solid var(--line);font-size:13px;text-align:left;}
+  .gi-other-table th{font-size:11px;text-transform:uppercase;color:var(--text-dim);}
 
   /* Restaurant Orders: product cards, styled like a storefront grid rather than a list */
   .restaurant-card-grid{
@@ -2065,6 +2074,10 @@ if ('serviceWorker' in navigator) {
       <button type="button" class="gi-redcard" id="giFrontCard" onclick="openGoodsInFrontSheet()">Front sheet</button>
       <button type="button" class="gi-redcard" id="giDiscCard" onclick="openGoodsInDiscrepancies()">Discrepancies</button>
     </div>
+    <div class="actionbar" style="margin-top:16px;">
+      <span></span>
+      <button class="btn-ghost" onclick="updateGoodsInEverything()">Update everything</button>
+    </div>
   </div>
 
   <div id="view-goods-in-invoicing" class="view gi-screen">
@@ -2078,7 +2091,7 @@ if ('serviceWorker' in navigator) {
     <div class="hero">
       <div class="eyebrow">Goods In</div>
       <h2 id="giInvoicingTitle" class="gi-supplier-total" role="button" tabindex="0" onclick="giInvoiceFocusTotal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();giInvoiceFocusTotal();}">Invoicing</h2>
-      <p>Name, barcode, and quantity come from the scan. Change a cost and it saves itself. Type the invoice total next to Actual total, or click the supplier name.</p>
+      <p>Name, barcode, and quantity come from the scan. Change a cost and it saves itself. Type the invoice total next to Actual total, or click the supplier name. Cost / Unit is ex VAT. Retail Price is inc VAT. Each line says VAT or Non-VAT.</p>
       <div class="gi-total-strip">
         <label class="gi-total-entry">Actual total
           <input id="giInvoiceTotalInput" type="number" step="0.01" inputmode="decimal" placeholder="Enter total" onchange="giInvoiceSaveTotal()">
@@ -2093,6 +2106,7 @@ if ('serviceWorker' in navigator) {
         <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
         <button class="btn-ghost" onclick="openGoodsInNewItem()">New item</button>
         <button class="btn-amber" onclick="finishGoodsInInvoicing()">Finished</button>
+        <button class="btn-amber" onclick="finishGoodsInInvoicing(true)">Finished and move to next stage</button>
       </div>
     </div>
     <div id="giInvoicingBox"><div class="loading">Loading…</div></div>
@@ -2155,8 +2169,10 @@ if ('serviceWorker' in navigator) {
     <div class="actionbar">
       <span></span>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn-ghost" onclick="updateGoodsInEverything()">Update everything</button>
         <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
         <button class="btn-amber" onclick="finishGoodsInNewItems()">Finished</button>
+        <button class="btn-amber" onclick="finishGoodsInNewItems(true)">Finished and move to next stage</button>
       </div>
     </div>
     <div id="giNewItemsBox"><div class="loading">Loading…</div></div>
@@ -2180,8 +2196,10 @@ if ('serviceWorker' in navigator) {
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn-ghost" onclick="downloadGoodsInPriceChanges()">Download</button>
         <button class="btn-ghost" onclick="downloadGoodsInRetailCSV()">Retail CSV</button>
+        <button class="btn-ghost" onclick="updateGoodsInEverything()">Update everything</button>
         <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
         <button class="btn-amber" onclick="finishGoodsInPriceChanges()">Finished</button>
+        <button class="btn-amber" onclick="finishGoodsInPriceChanges(true)">Finished and move to next stage</button>
       </div>
     </div>
     <div id="giPriceBox"><div class="loading">Loading…</div></div>
@@ -2207,6 +2225,7 @@ if ('serviceWorker' in navigator) {
         <button class="btn-ghost" onclick="giQtyReload()">Check again</button>
         <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
         <button class="btn-amber" onclick="finishGoodsInQuantity()">Finished</button>
+        <button class="btn-amber" onclick="finishGoodsInQuantity(true)">Finished and move to next stage</button>
       </div>
     </div>
     <div id="giQtyBox"><div class="loading">Loading…</div></div>
@@ -2231,6 +2250,7 @@ if ('serviceWorker' in navigator) {
         <button class="btn-ghost" id="giFrontPrintBtn" onclick="printGoodsInFrontSheet()">Print</button>
         <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
         <button class="btn-amber" onclick="finishGoodsInFrontSheet()">Finished</button>
+        <button class="btn-amber" onclick="finishGoodsInFrontSheet(true)">Finished and move to next stage</button>
       </div>
     </div>
     <div class="lbl-panel" style="max-width:860px;">
@@ -2266,6 +2286,7 @@ if ('serviceWorker' in navigator) {
         <button class="btn-ghost" onclick="giDiscWhatsApp()">Inform through WhatsApp</button>
         <button class="btn-ghost" onclick="moveGoodsInBackToScan()">Move back to goods in</button>
         <button class="btn-amber" onclick="finishGoodsInDiscrepancies()">Finished</button>
+        <button class="btn-amber" onclick="finishGoodsInDiscrepancies(true)">Finished and move to next stage</button>
       </div>
     </div>
     <div class="lbl-panel" style="max-width:860px;margin-bottom:16px;">
@@ -5195,6 +5216,17 @@ if ('serviceWorker' in navigator) {
 </div>
 
 <!-- SCAN GOODS: NEW SESSION — pick supplier, name of scanner -->
+<div class="modal-backdrop" id="modalGiOtherSuppliers">
+  <div class="modal" style="width:520px;">
+    <h3 id="giOtherSuppliersTitle">Other suppliers</h3>
+    <p class="modal-sub">Cost price is ex VAT. Selling price is inc VAT.</p>
+    <div id="giOtherSuppliersBox"><div class="loading">Loading…</div></div>
+    <div class="modal-close-row">
+      <button class="btn-ghost" onclick="closeModal('modalGiOtherSuppliers')">Close</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="modalNewGoodsIn">
   <div class="modal" style="width:460px;">
     <h3>New Supplier Goods In</h3>
@@ -7562,6 +7594,7 @@ function giInvoiceSortValue(line, key){
   if(key === 'margin') return giInvoiceMargin(line);
   if(key === 'pack') return line.pack_size_previous;
   if(key === 'previous') return line.previous_cost;
+  if(key === 'vat') return line.vat || '';
   return '';
 }
 function giInvoiceSortBy(key){
@@ -7632,8 +7665,9 @@ function renderGoodsInInvoicing(){
     ['qty_box', 'Qty as Box'],
     ['qty_per_box', 'Qty per Box'],
     ['box_price', 'Box Price'],
-    ['cost', 'Cost / Unit'],
-    ['retail', 'Retail Price'],
+    ['cost', 'Cost / Unit (ex VAT)'],
+    ['retail', 'Retail Price (inc VAT)'],
+    ['vat', 'VAT'],
     ['total_qty', 'Total Qty'],
     ['total_cost', 'Total Cost'],
     ['margin', 'Margin'],
@@ -7670,14 +7704,20 @@ function renderGoodsInInvoicing(){
       '<td><input type="number" min="0" step="0.01" id="giBox-' + id + '" data-field="box_price" value="' + giInvoiceInputValue(line.box_price) + '"></td>' +
       '<td><input type="number" min="0" step="0.01" id="giCost-' + id + '" data-field="cost_unit" value="' + giInvoiceInputValue(giInvoiceCost(line) == null ? '' : Math.round(giInvoiceCost(line) * 100) / 100) + '"></td>' +
       '<td><input type="number" min="0" step="0.01" data-field="retail_price" value="' + giInvoiceInputValue(line.retail_price) + '"></td>' +
+      '<td>' + escapeHtml(line.vat || '—') + '</td>' +
       '<td id="giTotalQty-' + id + '">' + giInvoiceNumText(giInvoiceTotalQty(line), null) + '</td>' +
       '<td id="giTotalCost-' + id + '">' + giInvoiceNumText(giInvoiceTotalCost(line), 2) + '</td>' +
       '<td id="giMargin-' + id + '"' + (below ? ' style="color:var(--danger);font-weight:700;"' : '') + '>' + (margin == null ? '—' : margin.toFixed(1) + '%') + '</td>' +
       '<td>' + giInvoiceNumText(line.pack_size_previous, null) + '</td>' +
-      '<td>' + giInvoiceNumText(line.previous_cost, 2) + '</td>';
+      '<td>' + giInvoiceNumText(line.previous_cost, 2) +
+        ' <button type="button" class="gi-eye" title="Other suppliers" aria-label="Other suppliers">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>' +
+        '</button></td>';
     tr.querySelectorAll('input').forEach(input => {
       input.addEventListener('change', () => giInvoiceEdit(id, input.getAttribute('data-field'), input.value));
     });
+    const eye = tr.querySelector('button.gi-eye');
+    if(eye) eye.addEventListener('click', () => giInvoiceShowOtherSuppliers(id));
     tbody.appendChild(tr);
   });
   table.appendChild(tbody);
@@ -7765,14 +7805,54 @@ async function openGoodsInInvoicing(){
     if(box && !e.silent) box.innerHTML = '<div class="empty-hint">' + escapeHtml(e.message || 'Could not load invoicing.') + '</div>';
   }
 }
-async function finishGoodsInInvoicing(){
+function giInvoiceDifferenceTooBig(){
+  const actualRaw = giInvoiceSession ? giInvoiceSession.invoice_total : null;
+  const actual = actualRaw == null || actualRaw === '' ? null : Number(actualRaw);
+  const now = giInvoiceNowTotal();
+  if(actual == null || now == null || !Number.isFinite(actual) || !Number.isFinite(now)) return false;
+  const diff = Math.round((actual - now) * 100) / 100;
+  return Math.abs(diff) > 2;
+}
+function giInvoiceAfterFinish(goNext, nextOpen){
+  if(goNext && typeof nextOpen === 'function') nextOpen();
+  else openGoodsInInvoiceStages(giInvoiceSession.session_id);
+}
+async function giInvoiceShowOtherSuppliers(itemId){
+  if(!giInvoiceSession) return;
+  const title = document.getElementById('giOtherSuppliersTitle');
+  const box = document.getElementById('giOtherSuppliersBox');
+  const line = giInvoiceLines.find(row => Number(row.item_id) === Number(itemId));
+  if(title) title.textContent = (line && line.item_name) ? line.item_name : 'Other suppliers';
+  if(box) box.innerHTML = '<div class="loading">Loading…</div>';
+  openModal('modalGiOtherSuppliers');
+  try{
+    const data = await apiGet('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-lines/' + itemId + '/other-suppliers');
+    if(title && data.item_name) title.textContent = data.item_name;
+    const rows = data.suppliers || [];
+    if(!box) return;
+    if(!rows.length){
+      box.innerHTML = '<div class="empty-hint">No other suppliers on file for this item.</div>';
+      return;
+    }
+    box.innerHTML = '<table class="gi-other-table"><thead><tr><th>Supplier</th><th>Cost price (ex VAT)</th><th>Selling price (inc VAT)</th></tr></thead><tbody>' +
+      rows.map(row => '<tr><td>' + escapeHtml(row.supplier_name || '—') + '</td><td>' + escapeHtml(giInvoiceNumText(row.cost_price, 2)) + '</td><td>' + escapeHtml(giInvoiceNumText(row.selling_price, 2)) + '</td></tr>').join('') +
+      '</tbody></table>';
+  }catch(e){
+    if(box) box.innerHTML = '<div class="empty-hint">' + escapeHtml(e.message || 'Could not load other suppliers.') + '</div>';
+  }
+}
+async function finishGoodsInInvoicing(goNext){
   if(!giInvoiceSession) return;
   clearTimeout(giInvoiceTimer);
   await giInvoiceFlush();
+  if(giInvoiceDifferenceTooBig()){
+    toast('This invoice cannot be finished because the difference is too big.');
+    return;
+  }
   try{
     await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'invoicing' });
     giInvoiceSession.invoicing_done = 'Y';
-    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+    giInvoiceAfterFinish(goNext, openGoodsInNewItems);
   }catch(e){
     if(!e.silent) toast(e.message || 'Could not finish invoicing');
   }
@@ -8008,12 +8088,12 @@ async function giNewUpload(group){
     if(!e.silent) toast(e.message || 'Could not send those items');
   }
 }
-async function finishGoodsInNewItems(){
+async function finishGoodsInNewItems(goNext){
   if(!giInvoiceSession) return;
   try{
     await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'newitems' });
     giInvoiceSession.new_items_done = 'Y';
-    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+    giInvoiceAfterFinish(goNext, openGoodsInPriceChanges);
   }catch(e){
     if(!e.silent) toast(e.message || 'Could not finish new items');
   }
@@ -8032,7 +8112,7 @@ function renderGoodsInPriceChanges(){
   wrap.className = 'gi-table-wrap';
   const table = document.createElement('table');
   table.className = 'gi-table';
-  table.innerHTML = '<thead><tr><th>Description</th><th>Cost / Unit</th><th>Selling Price</th><th>Margin</th><th>Barcode</th></tr></thead>';
+  table.innerHTML = '<thead><tr><th>Description</th><th>Cost / Unit (ex VAT)</th><th>Selling Price (inc VAT)</th><th>Margin</th><th>Barcode</th></tr></thead>';
   const tbody = document.createElement('tbody');
   changed.forEach(line => {
     const id = Number(line.item_id);
@@ -8106,14 +8186,47 @@ async function downloadGoodsInRetailCSV(){
     .then(res => { if(res && res.queue_id) trackVectorImportStatus(res.queue_id, 'RETAIL'); })
     .catch(e => console.error('Could not queue retail CSV for remote import', e));
 }
-async function finishGoodsInPriceChanges(){
+async function updateGoodsInEverything(){
+  if(!giInvoiceSession) return;
+  clearTimeout(giInvoiceTimer);
+  await giInvoiceFlush();
+  const sent = [];
+  try{
+    if(!giInvoiceLines.length) await giInvoiceLoad(giInvoiceSession.session_id);
+    const headers = ['Description as per Vector', 'Qty per Box', 'Cost / Unit', 'Selling Price', 'Barcode', 'Department', 'Supplier'];
+    const rows = giInvoiceRetailRows();
+    if(rows.length){
+      const fileName = 'invoice-retail-veg.csv';
+      const res = await apiPost('vector-import/queue', { file_name: fileName, csv_content: buildCSVText(headers, rows), type: 'RETAIL' });
+      if(res && res.queue_id) trackVectorImportStatus(res.queue_id, 'RETAIL');
+      sent.push('price changes');
+    }
+    const created = await apiGet('goodsin/sessions/' + giInvoiceSession.session_id + '/new-items');
+    const items = (created && created.items) || [];
+    if(items.some(item => item.vat === 'Standard Rate')){
+      const res = await apiPost('goodsin/sessions/' + giInvoiceSession.session_id + '/new-items/upload', { group: 'vat' });
+      if(res && res.queue_id) trackVectorImportStatus(res.queue_id, 'GINEW_VAT');
+      sent.push('VAT new items');
+    }
+    if(items.some(item => item.vat !== 'Standard Rate')){
+      const res = await apiPost('goodsin/sessions/' + giInvoiceSession.session_id + '/new-items/upload', { group: 'zero' });
+      if(res && res.queue_id) trackVectorImportStatus(res.queue_id, 'GINEW_ZERO');
+      sent.push('non-VAT new items');
+    }
+    if(!sent.length) toast('Nothing to update yet.');
+    else toast('Sent ' + sent.join(', ') + '.');
+  }catch(e){
+    if(!e.silent) toast(e.message || 'Could not update everything');
+  }
+}
+async function finishGoodsInPriceChanges(goNext){
   if(!giInvoiceSession) return;
   clearTimeout(giInvoiceTimer);
   await giInvoiceFlush();
   try{
     await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'price' });
     giInvoiceSession.price_done = 'Y';
-    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+    giInvoiceAfterFinish(goNext, openGoodsInQuantity);
   }catch(e){
     if(!e.silent) toast(e.message || 'Could not finish price changes');
   }
@@ -8229,7 +8342,7 @@ async function downloadGoodsInQuantityUpdate(){
     .then(res => { if(res && res.queue_id) trackVectorImportStatus(res.queue_id, 'RECEIPT'); })
     .catch(e => console.error('Could not queue quantity file', e));
 }
-async function finishGoodsInQuantity(){
+async function finishGoodsInQuantity(goNext){
   if(!giInvoiceSession) return;
   const checked = await giQtyReload();
   if(!checked) return;
@@ -8241,7 +8354,7 @@ async function finishGoodsInQuantity(){
   try{
     await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'qty' });
     giInvoiceSession.qty_done = 'Y';
-    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+    giInvoiceAfterFinish(goNext, openGoodsInFrontSheet);
   }catch(e){
     if(!e.silent) toast(e.message || 'Could not finish quantity update');
   }
@@ -8517,13 +8630,13 @@ async function printGoodsInFrontSheet(){
     btn.disabled = false;
   }
 }
-async function finishGoodsInFrontSheet(){
+async function finishGoodsInFrontSheet(goNext){
   if(!giInvoiceSession) return;
   try{
     await giFrontSaveLines();
     await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'front' });
     giInvoiceSession.front_done = 'Y';
-    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+    giInvoiceAfterFinish(goNext, openGoodsInDiscrepancies);
   }catch(e){
     if(!e.silent) toast(e.message || 'Could not finish the front sheet');
   }
@@ -8630,7 +8743,7 @@ async function giDiscWhatsApp(){
     if(!e.silent) toast(e.message || 'Could not send the WhatsApp message');
   }
 }
-async function finishGoodsInDiscrepancies(){
+async function finishGoodsInDiscrepancies(goNext){
   if(!giInvoiceSession) return;
   if(giDiscLines.some(line => !line.solution)){
     alert('Choose a solution for each discrepancy.');
@@ -8640,7 +8753,7 @@ async function finishGoodsInDiscrepancies(){
     await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/discrepancies', { lines: giDiscPayload(giDiscLines) });
     await apiPut('goodsin/sessions/' + giInvoiceSession.session_id + '/invoice-stage', { stage: 'discrepancy' });
     giInvoiceSession.discrepancy_done = 'Y';
-    openGoodsInInvoiceStages(giInvoiceSession.session_id);
+    giInvoiceAfterFinish(goNext, null);
   }catch(e){
     if(!e.silent) toast(e.message || 'Could not finish discrepancies');
   }
